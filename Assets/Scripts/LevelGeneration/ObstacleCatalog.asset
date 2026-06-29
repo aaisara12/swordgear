@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d26a23dca0219d44ae9841d7d861422, type: 3}
+  m_Name: ObstacleCatalog
+  m_EditorClassIdentifier: Main::ObstacleCatalog
+  entries:
+  - Id: pillar
+    Prefab: {fileID: 762128766403589078, guid: 7869c1d7968fdd6429090d721f143e03, type: 3}
+    Destructible: 0
+  - Id: crate
+    Prefab: {fileID: 2919182473560334366, guid: 98565b902de2ce5469e9e14bbde8f1b8, type: 3}
+    Destructible: 1
