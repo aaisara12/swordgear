@@ -13,4 +13,5 @@ MonoBehaviour:
   m_Name: Square_Arena
   m_EditorClassIdentifier: 
   LevelPrefab: {fileID: 1608100751036992354, guid: 6120976d18e3f6f4f994072bf50c0510, type: 3}
+  ObstacleCatalog: {fileID: 11400000, guid: e73b82e5de9c6704db3712182d758843, type: 2}
   PreviewDiagram: {fileID: 0}

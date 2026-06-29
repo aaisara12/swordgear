@@ -3142,8 +3142,8 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1055556113272858150}
-        m_TargetAssemblyTypeName: Testing.StartNextRound, Main
-        m_MethodName: CallStartNextRound
+        m_TargetAssemblyTypeName: GearEditorUI, Main
+        m_MethodName: EndShopRound
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

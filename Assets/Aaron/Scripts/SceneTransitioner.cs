@@ -27,68 +27,92 @@ public class SceneTransitioner : MonoBehaviour
     private Task? ongoingSceneTransitionTask;
 
     private string? lastSceneLoaded;
+    private string? queuedSceneRequest;
+
+    public static SceneTransitioner? Instance { get; private set; }
+    public bool IsTransitioning => ongoingSceneTransitionTask is { IsCompleted: false };
 
     // aisara => Don't return bool because it's our responsibility to figure out what to do in a failed scene transition,
     // not the caller's (for example, we could pop a UI that says scene transition failed or raise some events on our end).
     private async Task TransitionToScene(string sceneName)
     {
-        if (toggleLoadingScreenChannel == null)
+        try
         {
-            return;
-        }
+            if (toggleLoadingScreenChannel == null)
+            {
+                return;
+            }
 
-        PrefabPool.Instance?.ReleaseAll();
-        
-        toggleLoadingScreenChannel.RaiseDataChanged(true);
-        await Task.Delay((int)(delayBeforeTogglingLoadingScreen * 1000));
-        
-        var loadNewSceneTask = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive)?.AsTask();
+            PrefabPool.Instance?.ReleaseAll();
+            
+            toggleLoadingScreenChannel.RaiseDataChanged(true);
+            await Task.Delay((int)(delayBeforeTogglingLoadingScreen * 1000));
+            
+            var loadNewSceneTask = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive)?.AsTask();
 
-        if (loadNewSceneTask == null)
-        {
-            Debug.LogError($"Failed to load new scene '{sceneName}'");
-            return;
-        }
-        
-        onSceneTransitionStarted.Invoke(sceneName);
-        
-        if (lastSceneLoaded == null)
-        {
-            await loadNewSceneTask;
+            if (loadNewSceneTask == null)
+            {
+                Debug.LogError($"Failed to load new scene '{sceneName}'");
+                return;
+            }
+            
+            onSceneTransitionStarted.Invoke(sceneName);
+            
+            if (lastSceneLoaded == null)
+            {
+                await loadNewSceneTask;
+                SceneManager.SetActiveScene(SceneManager.GetSceneByName(sceneName));
+                DisableBootstrapCameras();
+                toggleLoadingScreenChannel.RaiseDataChanged(false);
+                await Task.Delay((int)(delayBeforeTogglingLoadingScreen * 1000));
+                lastSceneLoaded = sceneName;
+                onSceneTransitionFinished.Invoke(sceneName);
+                return;
+            }
+            
+            var unloadOldSceneTask = SceneManager.UnloadSceneAsync(lastSceneLoaded)?.AsTask();
+            
+            if (unloadOldSceneTask == null)
+            {
+                Debug.LogError($"Failed to unload old scene '{lastSceneLoaded}'");
+                return;
+            }
+            
+            await Task.WhenAll(new Task[] { loadNewSceneTask, unloadOldSceneTask });
+            
             SceneManager.SetActiveScene(SceneManager.GetSceneByName(sceneName));
             DisableBootstrapCameras();
+            
             toggleLoadingScreenChannel.RaiseDataChanged(false);
             await Task.Delay((int)(delayBeforeTogglingLoadingScreen * 1000));
+            
             lastSceneLoaded = sceneName;
             onSceneTransitionFinished.Invoke(sceneName);
-            return;
         }
-        
-        var unloadOldSceneTask = SceneManager.UnloadSceneAsync(lastSceneLoaded)?.AsTask();
-        
-        if (unloadOldSceneTask == null)
+        finally
         {
-            Debug.LogError($"Failed to unload old scene '{lastSceneLoaded}'");
+            ProcessQueuedSceneRequest();
+        }
+    }
+
+    private void ProcessQueuedSceneRequest()
+    {
+        if (string.IsNullOrEmpty(queuedSceneRequest))
+        {
             return;
         }
-        
-        await Task.WhenAll(new Task[] { loadNewSceneTask, unloadOldSceneTask });
-        
-        SceneManager.SetActiveScene(SceneManager.GetSceneByName(sceneName));
-        DisableBootstrapCameras();
-        
-        toggleLoadingScreenChannel.RaiseDataChanged(false);
-        await Task.Delay((int)(delayBeforeTogglingLoadingScreen * 1000));
-        
-        lastSceneLoaded = sceneName;
-        onSceneTransitionFinished.Invoke(sceneName);
+
+        string nextScene = queuedSceneRequest;
+        queuedSceneRequest = null;
+        TryChangeScene(nextScene);
     }
     
     public bool TryChangeScene(string sceneName)
     {
-        if (ongoingSceneTransitionTask is { IsCompleted: false })
+        if (IsTransitioning)
         {
-            return false;
+            queuedSceneRequest = sceneName;
+            return true;
         }
         
         ongoingSceneTransitionTask = TransitionToScene(sceneName);
@@ -112,6 +136,15 @@ public class SceneTransitioner : MonoBehaviour
 
     private void Awake()
     {
+        if (Instance != null && Instance != this)
+        {
+            Debug.LogWarning("SceneTransitioner: duplicate instance detected.");
+        }
+        else
+        {
+            Instance = this;
+        }
+
         if (sceneChangeRequestChannel != null)
         {
             sceneChangeRequestChannel.OnDataChanged += HandleSceneChangeRequested;
@@ -120,14 +153,16 @@ public class SceneTransitioner : MonoBehaviour
 
     private void HandleSceneChangeRequested(string requestedScene)
     {
-        if (TryChangeScene(requestedScene) == false)
-        {
-            Debug.LogError("Requested scene change failed and will not transition to scene: " + requestedScene);
-        }
+        TryChangeScene(requestedScene);
     }
 
     private void OnDestroy()
     {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+
         if (sceneChangeRequestChannel != null)
         {
             sceneChangeRequestChannel.OnDataChanged -= HandleSceneChangeRequested;

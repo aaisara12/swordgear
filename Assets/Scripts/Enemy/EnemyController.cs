@@ -25,7 +25,23 @@ public class EnemyController : MonoBehaviour
 
     public Element element = Element.Physical;
 
+    private float _baseHp;
+    private float _maxHp;
+
     public GameObject? floatingPoints;
+
+    public void ApplySpawnModifiers(float hpMultiplier, float speedMult)
+    {
+        _maxHp = _baseHp * hpMultiplier;
+        hp = _maxHp;
+        speedMultiplier = speedMult;
+    }
+
+    private void Awake()
+    {
+        _baseHp = hp;
+        _maxHp = hp;
+    }
 
     private void OnEnable()
     {
