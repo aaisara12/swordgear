@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9da3f10c1ddf454c9cbad9e573d199e, type: 3}
+  m_Name: EnemyCatalog
+  m_EditorClassIdentifier: Main::EnemyCatalog
+  entries:
+  - Element: 0
+    Archetype: 0
+    Prefab: {fileID: 4519183777221867105, guid: 6dcb65fe6b5b2b24f8763da5acea87f5, type: 3}
+  - Element: 0
+    Archetype: 1
+    Prefab: {fileID: 4519183777221867105, guid: dc31ddd9613a84258ab3527a2a557cc3, type: 3}
+  - Element: 1
+    Archetype: 0
+    Prefab: {fileID: 4519183777221867105, guid: 4f0cb03e528763644b6df6a011a78b1e, type: 3}
+  - Element: 1
+    Archetype: 1
+    Prefab: {fileID: 4519183777221867105, guid: 77b355a54daaec6408d8bbc841511494, type: 3}
+  - Element: 2
+    Archetype: 0
+    Prefab: {fileID: 4519183777221867105, guid: 7ebe54f758ab16645a245de5a1592792, type: 3}
+  - Element: 2
+    Archetype: 1
+    Prefab: {fileID: 4519183777221867105, guid: cb0b62ea879ad704b92113efa5642dd9, type: 3}
+  - Element: 3
+    Archetype: 0
+    Prefab: {fileID: 4519183777221867105, guid: 5449fb24c7f598e43923b0666f4cea50, type: 3}
+  - Element: 3
+    Archetype: 1
+    Prefab: {fileID: 4519183777221867105, guid: 45a8231008ffcc94da7bdd3cafd178e8, type: 3}
