@@ -521,16 +521,16 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 11400000, guid: e85803ee4d6ac4ed8964998e21d903ca, type: 2}
-        m_TargetAssemblyTypeName: DataEventChannelSO`1[[System.String, mscorlib
-        m_MethodName: RaiseDataChanged
-        m_Mode: 5
+      - m_Target: {fileID: 1463759473}
+        m_TargetAssemblyTypeName: TitlePlayButtonHandler, Main
+        m_MethodName: OnPlayClicked
+        m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
-          m_StringArgument: Map
+          m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
 --- !u!114 &911628991
@@ -719,6 +719,7 @@ GameObject:
   - component: {fileID: 1463759470}
   - component: {fileID: 1463759472}
   - component: {fileID: 1463759471}
+  - component: {fileID: 1463759473}
   m_Layer: 5
   m_Name: TitleScreen
   m_TagString: Untagged
@@ -784,6 +785,18 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1463759469}
   m_CullTransparentMesh: 1
+--- !u!114 &1463759473
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1463759469}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87cb18f76db84824a80ee4420982c2aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Main::TitlePlayButtonHandler
 --- !u!1 &1556939501
 GameObject:
   m_ObjectHideFlags: 0
