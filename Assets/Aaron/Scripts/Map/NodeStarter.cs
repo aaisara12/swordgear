@@ -3,9 +3,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Drives a single Arena node from <see cref="RunManager.CurrentNode"/> (replaces RoundStarter's 3-level loop).
-/// Builds a one-off level blueprint and loads it; on clear it shows Stage Complete (Combat) or completes
-/// the run (Boss). Shop nodes load with no waves and are exited via the shop UI.
+/// Drives arena load from <see cref="RunManager"/> linear run state.
+/// Combat: composed waves + two-phase clear (waves → portal → map).
+/// Upgrade: shop arena with roam zones (no waves).
 /// </summary>
 public class NodeStarter : MonoBehaviour
 {
@@ -17,7 +17,6 @@ public class NodeStarter : MonoBehaviour
     [SerializeField] private ComboPerformanceEventChannelSO? stageCompletePerformanceChannel;
 
     private LevelLoader? _levelLoader;
-    private MapNode? _node;
 
     private void Start()
     {
@@ -27,12 +26,7 @@ public class NodeStarter : MonoBehaviour
             return;
         }
 
-        _node = RunManager.Instance.CurrentNode;
-        if (_node == null)
-        {
-            Debug.LogError("NodeStarter: no current node to load.");
-            return;
-        }
+        RunManager.Instance.EnsureRunStarted();
 
         _levelLoader = LevelLoader.Instance;
         if (_levelLoader == null)
@@ -41,70 +35,58 @@ public class NodeStarter : MonoBehaviour
             return;
         }
 
-        if (_node.Layout == null)
+        combatHudVisibilityChannel?.RaiseDataChanged(true);
+
+        if (RunManager.Instance.IsUpgradeStep)
         {
-            Debug.LogError($"NodeStarter: node {_node.Id} ({_node.Type}) has no arena layout assigned.");
+            StartUpgrade();
             return;
         }
 
-        // Returning to a combat context: make sure the HUD is visible.
-        combatHudVisibilityChannel?.RaiseDataChanged(true);
+        StartCombat();
+    }
 
-        var blueprint = new LevelBlueprint
-        {
-            Layout = _node.Layout,
-            Waves = _node.Waves,
-            IsShopLevel = _node.Type == NodeType.Shop
-        };
+    private void StartCombat()
+    {
+        if (_levelLoader == null) return;
 
-        if (_node.Type == NodeType.Boss)
-        {
-            _levelLoader.OnLevelClear += HandleBossCleared;
-        }
-        else if (_node.Type == NodeType.Combat)
-        {
-            _levelLoader.OnLevelClear += HandleCombatCleared;
-        }
-        // Shop: no clear handler; exit is driven by the shop UI -> RunManager.ReturnToMapAfterNode().
+        LevelBlueprint blueprint = RunManager.Instance!.BuildBlueprintForCurrentStep();
 
+        _levelLoader.OnWavesComplete += HandleWavesComplete;
+        _levelLoader.OnLevelClear += HandleCombatPortalExited;
         _levelLoader.LoadLevel(blueprint);
     }
 
-    private void HandleCombatCleared()
+    private void StartUpgrade()
     {
-        Unsubscribe();
-        ShowStageComplete();
+        LevelBlueprint blueprint = RunManager.Instance!.BuildBlueprintForCurrentStep();
+        RunManager.Instance.OnUpgradeArenaLoaded();
+        _levelLoader!.LoadLevel(blueprint);
     }
 
-    private void HandleBossCleared()
-    {
-        Unsubscribe();
-        RunManager.Instance?.CompleteRun();
-    }
-
-    private void ShowStageComplete()
+    private void HandleWavesComplete()
     {
         if (stageCompletePerformanceChannel != null && ComboSystem.Instance != null)
         {
-            stageCompletePerformanceChannel.RaiseDataChanged(ComboSystem.Instance.GetCurrentLevelPerformance());
+            stageCompletePerformanceChannel.RaiseDataChanged(
+                ComboSystem.Instance.GetCurrentLevelPerformance());
         }
-
         stageCompleteVisibilityChannel?.RaiseDataChanged(true);
+    }
+
+    private void HandleCombatPortalExited()
+    {
+        Unsubscribe();
+        stageCompleteVisibilityChannel?.RaiseDataChanged(false);
+        RunManager.Instance?.HandleCombatPortalExited();
     }
 
     private void Unsubscribe()
     {
-        if (_levelLoader == null)
-        {
-            return;
-        }
-
-        _levelLoader.OnLevelClear -= HandleCombatCleared;
-        _levelLoader.OnLevelClear -= HandleBossCleared;
+        if (_levelLoader == null) return;
+        _levelLoader.OnWavesComplete -= HandleWavesComplete;
+        _levelLoader.OnLevelClear -= HandleCombatPortalExited;
     }
 
-    private void OnDestroy()
-    {
-        Unsubscribe();
-    }
+    private void OnDestroy() => Unsubscribe();
 }

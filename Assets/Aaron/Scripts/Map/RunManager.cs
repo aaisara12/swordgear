@@ -5,19 +5,18 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Persistent owner of run-long state and the node-map flow. Lives on CoreSystems.prefab so it
-/// survives Map &lt;-&gt; Arena scene swaps. Generates the map at run start, tracks the current node,
-/// resets run-long state (HP / ultimate / combo) on a new run, and routes node selection to either
-/// the Arena scene (Combat/Boss/Shop) or a Map overlay (Augment/Rest).
+/// Persistent owner of the linear run (Combat×3 → Upgrade → repeat).
+/// Lives on CoreSystems.prefab across scene swaps.
 /// </summary>
 public class RunManager : MonoBehaviour
 {
     public static RunManager? Instance { get; private set; }
 
-    [Header("Map Generation")]
-    [SerializeField] private MapGenerationSettings generationSettings = new MapGenerationSettings();
-    [Tooltip("Dev/testing override. When assigned, this fixed map is used instead of procedural generation.")]
-    [SerializeField] private FixedMapDefinition? fixedMapOverride;
+    [Header("Generation")]
+    [SerializeField] private WaveComposerSettings waveSettings = new WaveComposerSettings();
+    [SerializeField] private EnemyCatalog? enemyCatalog;
+    [SerializeField] private ArenaLayoutTemplate? fallbackCombatLayout;
+    [SerializeField] private ArenaLayoutTemplate? shopLayout;
     [SerializeField] private bool useRandomSeed = true;
     [SerializeField] private int fixedSeed = 12345;
 
@@ -25,35 +24,25 @@ public class RunManager : MonoBehaviour
     [SerializeField] private StringEventChannelSO? sceneChangeRequestChannel;
     [SerializeField] private SceneReference mapScene = new SceneReference();
     [SerializeField] private SceneReference arenaScene = new SceneReference();
-    [Tooltip("Where to go when the run is complete or cleared (e.g. the Title scene).")]
     [SerializeField] private SceneReference runEndScene = new SceneReference();
-
-    [Header("Map Overlays")]
-    [Tooltip("Triggers the in-game augment generation/UI (InGameAugmentsManager).")]
-    [SerializeField] private TriggerEventChannelSO? showAugmentChannel;
-    [Tooltip("Augment UI visibility channel - raised false to close the overlay after a choice.")]
-    [SerializeField] private BoolEventChannelSO? augmentVisibilityChannel;
-    [SerializeField] private BoolEventChannelSO? restVisibilityChannel;
-
-    [Header("Stage Complete")]
-    [SerializeField] private TriggerEventChannelSO? stageCompleteContinueChannel;
 
     [Header("Run Lifecycle")]
     [SerializeField] private TriggerEventChannelSO? playerDefeatedChannel;
-
-    [Header("Run-long State")]
     [SerializeField] private UltimateChargeTracker? ultimateChargeTracker;
 
-    private RunMap? _currentMap;
-    private int _lastSeed;
-    private bool _augmentNodeActive;
+    private LinearRunState? _run;
+    private int _globalCombatIndex;
+    private int _nextStepIndex;
+    private bool _pendingMapTransition;
 
-    public RunMap? CurrentMap => _currentMap;
-    public MapNode? CurrentNode => _currentMap?.CurrentNode;
-    public bool HasActiveRun => _currentMap != null;
+    public LinearRunState? Run => _run;
+    public bool HasActiveRun => _run != null;
+    public CombatEncounter? CurrentCombat => _run?.CurrentCombat;
+    public bool IsUpgradeStep => _run?.IsUpgradeStep ?? false;
+    public IReadOnlyList<CombatEncounter> PreviewBlock =>
+        _run?.PreviewBlock ?? (IReadOnlyList<CombatEncounter>)System.Array.Empty<CombatEncounter>();
 
-    /// <summary>Raised whenever the map or current position changes so the Map UI can refresh.</summary>
-    public event Action? OnMapChanged;
+    public event Action? OnRunChanged;
 
     private void Awake()
     {
@@ -64,271 +53,221 @@ public class RunManager : MonoBehaviour
         }
         Instance = this;
 
-        if (stageCompleteContinueChannel != null)
-        {
-            stageCompleteContinueChannel.OnEventTriggered += HandleStageCompleteContinue;
-        }
-
         if (playerDefeatedChannel != null)
         {
             playerDefeatedChannel.OnEventTriggered += HandlePlayerDefeated;
-        }
-
-        if (augmentVisibilityChannel != null)
-        {
-            augmentVisibilityChannel.OnDataChanged += HandleAugmentVisibilityChanged;
         }
     }
 
     private void OnDestroy()
     {
-        if (Instance == this)
-        {
-            Instance = null;
-        }
-
-        if (stageCompleteContinueChannel != null)
-        {
-            stageCompleteContinueChannel.OnEventTriggered -= HandleStageCompleteContinue;
-        }
-
+        if (Instance == this) Instance = null;
         if (playerDefeatedChannel != null)
         {
             playerDefeatedChannel.OnEventTriggered -= HandlePlayerDefeated;
         }
-
-        if (augmentVisibilityChannel != null)
-        {
-            augmentVisibilityChannel.OnDataChanged -= HandleAugmentVisibilityChanged;
-        }
     }
 
-    #region Run lifecycle
-
-    /// <summary>
-    /// Generates a fresh run map, resets run-long state to full, and opens the Map scene.
-    /// Hooked to the Title "Play" button.
-    /// </summary>
     public void StartNewRun()
     {
         GenerateFreshRun();
+        _run!.CurrentStepIndex = 0;
+        _pendingMapTransition = false;
         RequestScene(mapScene);
     }
 
-    /// <summary>
-    /// Ensures a run exists without requesting a scene change. Called by the Map scene on entry so the
-    /// Title "Play" button can simply open the Map scene and have a fresh run generated lazily (and so a
-    /// post-defeat re-entry regenerates a brand-new map).
-    /// </summary>
     public void EnsureRunStarted()
     {
-        if (_currentMap != null)
-        {
-            return;
-        }
+        if (_run != null) return;
         GenerateFreshRun();
+        if (_run!.Steps.Count > 0)
+        {
+            _run.CurrentStepIndex = 0;
+        }
     }
 
     private void GenerateFreshRun()
     {
-        _currentMap = BuildMap();
+        int seed = useRandomSeed ? Environment.TickCount : fixedSeed;
+        _run = new LinearRunState { RunSeed = seed };
+        _globalCombatIndex = 0;
+        _nextStepIndex = 0;
+
+        var block = LinearRunGenerator.GenerateBlock(0, ref _globalCombatIndex, ref _nextStepIndex, seed);
+        _run.AppendBlock(block);
+
         ResetRunLongState();
-        OnMapChanged?.Invoke();
-    }
-
-    private RunMap BuildMap()
-    {
-        if (fixedMapOverride != null)
-        {
-            Debug.Log("RunManager: using FixedMapDefinition override.");
-            return fixedMapOverride.BuildRunMap();
-        }
-
-        _lastSeed = useRandomSeed ? Environment.TickCount : fixedSeed;
-        Debug.Log($"RunManager: generating map with seed {_lastSeed}.");
-        return MapGenerator.Generate(generationSettings, _lastSeed);
+        OnRunChanged?.Invoke();
     }
 
     private void ResetRunLongState()
     {
         PlayerGameplayManager.Instance?.InitializeHealthForNewRun();
         ComboSystem.Instance?.ResetForNewRun();
-
         UltimateChargeTracker? tracker = ultimateChargeTracker != null
             ? ultimateChargeTracker
             : UltimateChargeTracker.Instance;
         tracker?.ResetForNewRun();
-
         Time.timeScale = 1f;
     }
 
-    /// <summary>Clears run state (on defeat or after completion). The next run regenerates a fresh map.</summary>
     public void ClearRun()
     {
-        _currentMap = null;
-        OnMapChanged?.Invoke();
+        _run = null;
+        OnRunChanged?.Invoke();
     }
 
-    private void HandlePlayerDefeated()
+    private void HandlePlayerDefeated() => ClearRun();
+
+    /// <summary>Called after map interstitial animation — load the current step's scene.</summary>
+    public void BeginCurrentStep()
     {
-        ClearRun();
-    }
+        if (_run?.CurrentStep == null) return;
 
-    #endregion
-
-    #region Node selection / flow
-
-    /// <summary>
-    /// Called by the Map UI when the player picks a node. Validates reachability, then routes to the
-    /// Arena scene (Combat/Boss/Shop) or opens the appropriate Map overlay (Augment/Rest).
-    /// </summary>
-    public void SelectNode(int id)
-    {
-        if (_currentMap == null)
+        if (_run.CurrentStep.Type == RunStepType.Combat)
         {
-            Debug.LogError("RunManager: SelectNode called with no active run.");
-            return;
+            RequestScene(arenaScene);
         }
-
-        if (!_currentMap.IsSelectable(id))
+        else
         {
-            Debug.LogWarning($"RunManager: node {id} is not currently selectable.");
-            return;
-        }
-
-        _currentMap.SetCurrentNode(id);
-        MapNode? node = _currentMap.CurrentNode;
-        if (node == null)
-        {
-            return;
-        }
-
-        OnMapChanged?.Invoke();
-
-        switch (node.Type)
-        {
-            case NodeType.Combat:
-            case NodeType.Boss:
-            case NodeType.Shop:
-                RequestScene(arenaScene);
-                break;
-            case NodeType.Augment:
-                OpenAugmentOverlay();
-                break;
-            case NodeType.Rest:
-                OpenRestOverlay();
-                break;
+            EnterUpgradeHub();
         }
     }
 
-    private void OpenAugmentOverlay()
+    /// <summary>Portal exited from combat — show map interstitial, then advance.</summary>
+    public void HandleCombatPortalExited()
     {
-        if (showAugmentChannel == null)
-        {
-            Debug.LogError("RunManager: showAugmentChannel is null; cannot open augment overlay.");
-            return;
-        }
-        _augmentNodeActive = true;
-        showAugmentChannel.RaiseEventTriggered();
-    }
-
-    // The augment UI raises its visibility channel false once a choice has been made (and the panel closes).
-    // We use that as the completion signal for an Augment node, which avoids coupling to the augment UI's
-    // internal onAugmentChosen wiring.
-    private void HandleAugmentVisibilityChanged(bool isVisible)
-    {
-        if (isVisible || !_augmentNodeActive)
-        {
-            return;
-        }
-        _augmentNodeActive = false;
-        HandleAugmentChosen();
-    }
-
-    private void OpenRestOverlay()
-    {
-        if (restVisibilityChannel == null)
-        {
-            Debug.LogError("RunManager: restVisibilityChannel is null; cannot open rest overlay.");
-            return;
-        }
-        restVisibilityChannel.RaiseDataChanged(true);
-    }
-
-    #endregion
-
-    #region Node completion
-
-    /// <summary>
-    /// Completes the current Arena node (Combat/Shop) and returns to the Map scene.
-    /// Combat reaches this via the Stage Complete "Continue" button; Shop via its exit.
-    /// </summary>
-    public void ReturnToMapAfterNode()
-    {
-        if (_currentMap == null)
-        {
-            return;
-        }
-
-        _currentMap.MarkCurrentNodeCompleted();
-        Time.timeScale = 1f;
+        _pendingMapTransition = true;
         RequestScene(mapScene);
-        OnMapChanged?.Invoke();
     }
 
-    /// <summary>Called when an Augment overlay choice is made: bank performance into tier, mark done, refresh map.</summary>
-    public void HandleAugmentChosen()
+    /// <summary>Player finished upgrade hub — show map interstitial, then advance.</summary>
+    public void HandleUpgradeComplete()
     {
-        augmentVisibilityChannel?.RaiseDataChanged(false);
-        ComboSystem.Instance?.ResetPointsSinceLastAugment();
-        CompleteOverlayNode();
+        _pendingMapTransition = true;
+        RequestScene(mapScene);
     }
 
-    /// <summary>Called when the Rest overlay is confirmed: full heal, close overlay, mark done, refresh map.</summary>
-    public void ConfirmRest()
+    /// <summary>Legacy shop exit — same as upgrade hub complete.</summary>
+    public void ReturnToMapAfterNode() => HandleUpgradeComplete();
+
+    /// <summary>Called when map interstitial animation finishes.</summary>
+    public void OnMapInterstitialComplete()
     {
-        PlayerGameplayManager.Instance?.FullHeal();
-        restVisibilityChannel?.RaiseDataChanged(false);
-        CompleteOverlayNode();
+        if (_run == null) return;
+
+        if (_pendingMapTransition)
+        {
+            _run.AdvanceStep();
+            EnsureMoreStepsQueued();
+            _pendingMapTransition = false;
+        }
+
+        OnRunChanged?.Invoke();
+        BeginCurrentStep();
     }
 
-    private void CompleteOverlayNode()
+    private void EnsureMoreStepsQueued()
     {
-        _currentMap?.MarkCurrentNodeCompleted();
-        OnMapChanged?.Invoke();
+        if (_run == null) return;
+        int remaining = _run.Steps.Count - (_run.CurrentStepIndex + 1);
+        if (remaining > 0) return;
+
+        if (_run.PreviewBlock.Count >= LinearRunState.CombatsPerBlock)
+        {
+            var block = LinearRunGenerator.BlockFromEncounters(_run.PreviewBlock, ref _nextStepIndex);
+            _run.AppendBlock(block);
+            _run.PreviewBlock.Clear();
+            return;
+        }
+
+        var generated = LinearRunGenerator.GenerateBlock(
+            _run.CycleCount,
+            ref _globalCombatIndex,
+            ref _nextStepIndex,
+            _run.RunSeed,
+            PlayerLoadoutSnapshot.Capture());
+        _run.AppendBlock(generated);
     }
 
-    /// <summary>Boss defeated: mark complete and end the run.</summary>
+    private void EnterUpgradeHub()
+    {
+        RequestScene(arenaScene);
+    }
+
+    public void OnUpgradeArenaLoaded()
+    {
+        GeneratePreviewBlockIfNeeded();
+    }
+
+    private void GeneratePreviewBlockIfNeeded()
+    {
+        if (_run == null || _run.PreviewBlock.Count > 0) return;
+
+        int previewCycle = _run.CycleCount + 1;
+        int previewGlobal = _globalCombatIndex;
+        var previews = LinearRunGenerator.GeneratePreviewBlock(
+            previewCycle,
+            ref previewGlobal,
+            _run.RunSeed,
+            PlayerLoadoutSnapshot.Capture());
+        _run.PreviewBlock.Clear();
+        _run.PreviewBlock.AddRange(previews);
+        _globalCombatIndex = previewGlobal;
+        OnRunChanged?.Invoke();
+    }
+
+    public LevelBlueprint BuildBlueprintForCurrentStep()
+    {
+        if (_run?.CurrentStep == null)
+        {
+            throw new InvalidOperationException("No current run step.");
+        }
+
+        if (_run.CurrentStep.Type == RunStepType.Upgrade)
+        {
+            if (shopLayout == null)
+            {
+                throw new InvalidOperationException("RunManager: shopLayout is null.");
+            }
+            return EncounterBuilder.BuildShopLevel(shopLayout);
+        }
+
+        if (_run.CurrentCombat == null || enemyCatalog == null)
+        {
+            throw new InvalidOperationException("RunManager: missing combat or catalog.");
+        }
+
+        return EncounterBuilder.Build(
+            _run.CurrentCombat,
+            waveSettings,
+            enemyCatalog,
+            fallbackCombatLayout);
+    }
+
+    public bool ConsumePendingMapTransition() => _pendingMapTransition;
+
+    public void ClearPendingMapTransition() => _pendingMapTransition = false;
+
     public void CompleteRun()
     {
-        _currentMap?.MarkCurrentNodeCompleted();
         Time.timeScale = 1f;
-        Debug.Log("RunManager: run complete!");
         RequestScene(runEndScene);
         ClearRun();
     }
-
-    private void HandleStageCompleteContinue()
-    {
-        ReturnToMapAfterNode();
-    }
-
-    #endregion
 
     private void RequestScene(SceneReference scene)
     {
         if (sceneChangeRequestChannel == null)
         {
-            Debug.LogError("RunManager: sceneChangeRequestChannel is null; cannot change scene.");
+            Debug.LogError("RunManager: sceneChangeRequestChannel is null.");
             return;
         }
-
         if (string.IsNullOrEmpty(scene.sceneName))
         {
             Debug.LogError("RunManager: target scene name is empty.");
             return;
         }
-
         sceneChangeRequestChannel.RaiseDataChanged(scene.sceneName);
     }
 }

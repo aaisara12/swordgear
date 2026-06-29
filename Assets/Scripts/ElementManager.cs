@@ -158,6 +158,7 @@ public class ElementManager : InitializeableGameComponent
     public void RemoveUpgrade(UpgradeType upgrade) => currentUpgrades.Remove(upgrade);
     public bool HasUpgrade(UpgradeType upgrade) => currentUpgrades.Contains(upgrade);
     public void ClearUpgrades() => currentUpgrades.Clear();
+    public IReadOnlyCollection<UpgradeType> GetActiveUpgrades() => currentUpgrades;
 
 
     // ----------- IElementalWeapon Forwards -----------

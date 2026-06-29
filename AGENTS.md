@@ -48,7 +48,7 @@ New game code belongs in **`Assets/Aaron/Scripts/`** or **`Assets/Scripts/`** de
 | Element System | [FeatureDocumentation/ElementSystem.md](FeatureDocumentation/ElementSystem.md) |
 | Combo System & Scoring | [FeatureDocumentation/ComboSystem.md](FeatureDocumentation/ComboSystem.md) |
 | Enemy System | [FeatureDocumentation/EnemySystem.md](FeatureDocumentation/EnemySystem.md) |
-| **Map / Run System** (branching node map; replaces rounds) | [FeatureDocumentation/MapRunSystem.md](FeatureDocumentation/MapRunSystem.md) |
+| **Map / Run System** (linear Combat×3 → Upgrade loop) | [FeatureDocumentation/MapRunSystem.md](FeatureDocumentation/MapRunSystem.md) |
 | Shop System | [FeatureDocumentation/ShopSystem.md](FeatureDocumentation/ShopSystem.md) |
 | Event Channels (ScriptableObject messaging) | [FeatureDocumentation/EventChannels.md](FeatureDocumentation/EventChannels.md) |
 | Observables (reactive state) | [FeatureDocumentation/Observables.md](FeatureDocumentation/Observables.md) |
@@ -67,9 +67,9 @@ This project uses [CoplayDev Unity MCP](https://github.com/CoplayDev/unity-mcp) 
 **Agent loop (follow every time you change C# or scenes):**
 1. Check `FeatureDocumentation/` before broad code searches.
 2. After script edits → `read_console` for compile errors; wait until compilation finishes before using new types.
-3. After shop/serializer changes → run EditMode tests via `run_tests` (21 tests in `Assets/Tests/`, ~1s).
-4. Scene work → use `manage_scene`, `manage_gameobject`, and `manage_components`; main flow scenes live in `Assets/Scenes/Main/` (BootUp → Title → Arena).
-5. Multi-step editor setup → prefer `batch_execute` (max 25 commands per batch).
+3. After shop/serializer/level-gen changes → run EditMode tests via `run_tests` (40 tests in `Assets/Tests/`, ~1s).
+4. Scene work → use `manage_scene`, `manage_gameobject`, and `manage_components`; main flow scenes live in `Assets/Scenes/Main/` (BootUp → Title → Map → Arena).
+5. Multi-step editor setup → run **`SwordGear → Setup → Run All Level Gen Scene Setup`** (or individual menu items in `SwordGearLevelGenSetup.cs`).
 
 **PlayMode tests:** One PlayMode test exists; use a long `init_timeout` (~120000 ms) if running it.
 

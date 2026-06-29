@@ -85,14 +85,16 @@ public class GameManager : MonoBehaviour
 
     public float CalculateDamage(Element defenderElement, Element attackerElement, float baseDamage)
     {
-        // add multipliers in the future
-        float finalDamage = baseDamage;
-        //// Apply all embue multipliers
-        //finalDamage *= embue.damageMultiplier;
-        // apply elemental multiplier
-        // interactionMatrix[attackerElement][defenderElement] returns the damage multiplier
-        finalDamage *= ElementalInteractions.interactionMatrix[attackerElement][defenderElement];
-        return finalDamage;
+        float multiplier = ElementalInteractions.interactionMatrix[attackerElement][defenderElement];
+
+        if (multiplier < 1f && ComboSystem.Instance != null)
+        {
+            float mitigation = WaveComposer.GetMatchupMitigation(
+                ComboSystem.Instance.GetAugmentQualityTier());
+            multiplier = Mathf.Lerp(multiplier, 1f, mitigation);
+        }
+
+        return baseDamage * multiplier;
     }
 
     // Call this method from the Embue script

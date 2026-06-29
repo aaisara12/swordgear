@@ -1,9 +1,8 @@
 # Level Generation
 
 ## Purpose
-Provides the building blocks for a single level — an `ArenaLayoutTemplate`, a list of `EnemyWaveConfig`s, and a `LevelLoader` that instantiates the arena and spawns waves.
 
-> **Progression note:** The old `RoundGenerator` "3 levels per round" system has been **replaced by the [Map / Run System](MapRunSystem.md)** (a Slay-the-Spire branching node map). `RoundGenerator` / `RoundStarter` still exist but are unwired (incremental cutover). Level *content* (`ArenaLayoutTemplate`, `EnemyWaveConfig`, `LevelLoader`) is still used verbatim — a map node now carries one `LevelBlueprint` and `NodeStarter` loads it. New wave-feedback hooks (`LevelLoader.OnWaveIncoming` / `OnWaveCleared`) drive the `WaveAnnouncer`.
+Builds combat arenas and wave payloads at runtime for the **linear run** (`Combat×3 → Upgrade → repeat`). `EncounterBuilder` composes a `LevelBlueprint` from a queued `CombatEncounter`; `LevelLoader` instantiates the arena, spawns waves from `WaveSpec` + `EnemyCatalog`, and gates level exit behind an exit portal.
 
 ---
 
@@ -11,47 +10,59 @@ Provides the building blocks for a single level — an `ArenaLayoutTemplate`, a 
 
 | Script | Path |
 |---|---|
-| `RoundGenerator` | `Assets/Scripts/LevelGeneration/RoundGenerator.cs` |
+| `EncounterBuilder` | `Assets/Scripts/LevelGeneration/EncounterBuilder.cs` |
+| `WaveComposer` | `Assets/Scripts/LevelGeneration/WaveComposer.cs` |
+| `EncounterThemeRoller` | `Assets/Scripts/LevelGeneration/EncounterThemeRoller.cs` |
 | `LevelBlueprint` | `Assets/Scripts/LevelGeneration/LevelBlueprint.cs` |
 | `LevelLoader` | `Assets/Scripts/LevelGeneration/LevelLoader.cs` |
-| `ArenaLayoutTemplate` | `Assets/Scripts/LevelGeneration/ArenaLayoutTemplate.cs` |
-| `EnemyWaveConfig` | `Assets/Scripts/LevelGeneration/EnemyWaveConfig.cs` |
-| `EnemySpawnPoint` | `Assets/Scripts/LevelGeneration/EnemySpawnPoint.cs` |
-| `LevelTransitionType` | `Assets/Scripts/LevelGeneration/LevelTransitionType.cs` |
+| `EnemyCatalog` | `Assets/Scripts/LevelGeneration/EnemyCatalog.cs` |
+| `ArenaLayoutGenerator` | `Assets/Scripts/LevelGeneration/Xinshen/ArenaLayoutGenerator.cs` |
+| `ArenaGraphGenerator` | `Assets/Scripts/LevelGeneration/Xinshen/ArenaGraphGenerator.cs` |
+| `ArenaTilemapBuilder` | `Assets/Scripts/LevelGeneration/Xinshen/ArenaTilemapBuilder.cs` |
+| `ArenaChunkPopulator` | `Assets/Scripts/LevelGeneration/Xinshen/ArenaChunkPopulator.cs` |
+| `ArenaComposer` | `Assets/Scripts/LevelGeneration/ArenaComposer.cs` |
+| `LevelExitPortal` | `Assets/Scripts/LevelGeneration/LevelExitPortal.cs` |
+
+See also [Map / Run System](MapRunSystem.md) for progression and scene flow.
 
 ---
 
 ## Data Model
 
 ```
-Round
-  └─ List<LevelBlueprint>  (3 levels per round)
-        ├─ ArenaLayoutTemplate   (ScriptableObject — defines the physical arena)
-        ├─ List<EnemyWaveConfig> (ScriptableObjects — which enemies, how many)
-        └─ LevelTransitionType   (ScriptableObject — transition style)
+CombatEncounter (queued on run)
+  ├─ EncounterTheme + EncounterThemePreview
+  └─ EncounterSeed, CycleIndex
+
+LevelBlueprint (runtime)
+  ├─ GeneratedRoom or ArenaLayoutTemplate.Layout
+  ├─ List<WaveSpec>
+  ├─ EnemyCatalog
+  ├─ float HpScale
+  └─ IsUpgradeLevel (shop hub — no waves)
 ```
 
-`LevelBlueprint` is a plain C# class (not a MonoBehaviour or ScriptableObject) — it is a runtime data bag assembled from ScriptableObject assets.
+`WaveSpec` holds `List<EnemySpawnSpec>` (element + archetype + count + elite flag). Waves are composed at node entry from theme, cycle depth, and `PlayerLoadoutSnapshot`.
 
 ---
 
 ## Generation Flow
 
-`RoundGenerator.GenerateNewRound()` (singleton):
-1. Loops 3 times.
-2. Picks a random `ArenaLayoutTemplate` from `LayoutPool`.
-3. Picks a random `LevelTransitionType` from `TransitionPool`.
-4. Generates a random number of waves (`MinWavesPerLevel`–`MaxWavesPerLevel`) and picks a random `EnemyWaveConfig` for each.
-5. Returns a `List<LevelBlueprint>`.
+1. `LinearRunGenerator` queues combats with rolled themes (see MapRunSystem).
+2. `NodeStarter` calls `EncounterBuilder.Build(encounter, settings, catalog, fallbackLayout)`.
+3. `WaveComposer.Compose` builds 2–3 waves with element budgets and HP scaling.
+4. `ArenaLayoutGenerator` carves a 16×16 room via `ArenaGraphGenerator` + `ArenaTilemapBuilder`, or uses a fallback prefab; `ArenaChunkPopulator` scatters props from `ObstacleCatalog`.
+5. `LevelLoader.LoadLevel` spawns the player, runs waves, then spawns `LevelExitPortal` at `ExitSpawnPoint`.
+6. Portal exit → `OnLevelClear` → map interstitial → next step.
 
-`LevelLoader` consumes the blueprints to actually load and set up each level scene.
+**Two-phase clear:** `OnWavesComplete` (Stage Complete overlay) → portal spawn → `OnLevelClear` (advance run).
 
 ---
 
 ## Adding Content
 
-- **New arena**: create an `ArenaLayoutTemplate` ScriptableObject asset and add it to `RoundGenerator.LayoutPool` in the Inspector.
-- **New enemy wave**: create an `EnemyWaveConfig` ScriptableObject and add it to `RoundGenerator.WavePool`.
-- **New transition**: create a `LevelTransitionType` ScriptableObject and add it to `RoundGenerator.TransitionPool`.
+- **Enemy prefabs:** maintain `EnemyCatalog` asset (`SwordGear → Create Enemy Catalog` menu).
+- **Arena shells:** `ArenaLayoutTemplate` prefabs with `EnemySpawnPoint` markers; optional `ObstacleCatalog` for pillars/crates.
+- **Shop hub:** `Shop_Arena` layout via `EncounterBuilder.BuildShopLevel`.
 
-No code changes required to add content — the system is data-driven.
+Legacy `EnemyWaveConfig` assets remain as reference but are no longer used by the run pipeline.
