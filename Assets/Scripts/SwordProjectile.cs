@@ -122,6 +122,8 @@ public class SwordProjectile : MonoBehaviour
         rb.linearVelocity = velocity;
         sprite.enabled = true;
         isFlying = true;
+
+        PlaySwingTrail(); // every weapon gets a motion trail on the throw (was Fire-only), tinted to its element
     }
 
     public void StartRecallFlight(
@@ -155,6 +157,11 @@ public class SwordProjectile : MonoBehaviour
         isRecalling = true;
         isFlying = true;
 
+        if (swingTrail != null)
+        {
+            swingTrail.Stop(); // the recall trail takes over for the return flight
+        }
+
         Vector2 direction = ((Vector2)player.position - (Vector2)transform.position).normalized;
         if (direction.sqrMagnitude < 0.001f)
         {
@@ -171,6 +178,11 @@ public class SwordProjectile : MonoBehaviour
     {
         lodgedIndicator?.OnCleared();
         ClearRecallState();
+
+        if (swingTrail != null)
+        {
+            swingTrail.Stop();
+        }
 
         Physics2D.IgnoreLayerCollision(gameObject.layer, LayerMask.NameToLayer(gearPhysicsLayer), false);
         gameObject.SetActive(false);
@@ -361,6 +373,26 @@ public class SwordProjectile : MonoBehaviour
         else
         {
             swingTrail.Stop();
+        }
+    }
+
+    /// <summary>
+    /// Plays the swing trail tinted to the current element (mirrors <see cref="PlayRecallTrail"/>). Used so
+    /// every thrown sword leaves a motion trail — previously only the Fire weapon triggered the trail at all.
+    /// </summary>
+    private void PlaySwingTrail()
+    {
+        if (swingTrail == null)
+        {
+            return;
+        }
+
+        ParticleSystem.MainModule main = swingTrail.main;
+        main.startColor = ElementVisuals.GetGlowColor(ElementVisuals.GetCurrentElement());
+
+        if (!swingTrail.isPlaying)
+        {
+            swingTrail.Play();
         }
     }
 

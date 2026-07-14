@@ -180,7 +180,7 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon
 
     public void OnMeleeHit(Transform player, EnemyController enemy, HashSet<UpgradeType> upgrades)
     {
-        Testing.CinemachineTrackingTargetFromGameManagerSetter.Shake();
+        // Shake is now centralised in EnemyController.TakeDamage (scaled by damage, covers all hit sources).
         enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Lightning, GameManager.Instance.GetEffectiveBaseDamage()),
             new MoveType(Element.Lightning, AttackKind.MeleeStrike));
         if (lightningActive && upgrades.Contains(UpgradeType.Lightning_ApplyStatic))

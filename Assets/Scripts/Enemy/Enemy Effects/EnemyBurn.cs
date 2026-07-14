@@ -9,10 +9,12 @@ public class EnemyBurn : MonoBehaviour, IEnemyEffect
 
     void IEnemyEffect.EffectBegin(EnemyController enemy)
     {
+        EnemyStatusVisual.Apply(enemy, EnemyEffect.Burn, true);
     }
 
     void IEnemyEffect.EffectEnd(EnemyController enemy)
     {
+        EnemyStatusVisual.Apply(enemy, EnemyEffect.Burn, false);
     }
 
     void IEnemyEffect.EffectTick(EnemyController enemy)

@@ -45,10 +45,27 @@ namespace Testing
 
         public static void Shake(float force)
         {
-            if (impulseSource != null)
+            Shake(force, Vector3.down);
+        }
+
+        /// <summary>
+        /// Kick the camera by <paramref name="force"/> along <paramref name="direction"/>. A zero direction
+        /// falls back to straight down (the classic feel). Lets callers vary force by damage and bias the
+        /// kick toward the hit direction so hits don't all read identically.
+        /// </summary>
+        public static void Shake(float force, Vector3 direction)
+        {
+            if (impulseSource == null)
             {
-                impulseSource.GenerateImpulse(Vector3.down * force);
+                return;
             }
+
+            if (direction.sqrMagnitude < 0.0001f)
+            {
+                direction = Vector3.down;
+            }
+
+            impulseSource.GenerateImpulse(direction.normalized * force);
         }
     }
 }

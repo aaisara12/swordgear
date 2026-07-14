@@ -10,11 +10,13 @@ public class EnemyStatic : MonoBehaviour, IEnemyEffect
     void IEnemyEffect.EffectBegin(EnemyController enemy)
     {
         enemy.speedMultiplier *= speedMultiplier;
+        EnemyStatusVisual.Apply(enemy, EnemyEffect.Static, true);
     }
 
     void IEnemyEffect.EffectEnd(EnemyController enemy)
     {
         enemy.speedMultiplier /= speedMultiplier;
+        EnemyStatusVisual.Apply(enemy, EnemyEffect.Static, false);
     }
 
     void IEnemyEffect.EffectTick(EnemyController enemy)

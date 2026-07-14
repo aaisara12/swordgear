@@ -208,7 +208,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
     public void OnMeleeHit(Transform player, EnemyController enemy, HashSet<UpgradeType> upgrades)
     {
-        Testing.CinemachineTrackingTargetFromGameManagerSetter.Shake();
+        // Shake is now centralised in EnemyController.TakeDamage (scaled by damage, covers all hit sources).
         AttackKind kind = chargeTier > 0 ? AttackKind.MeleeCharge : AttackKind.MeleeStrike;
         enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Fire, GameManager.Instance.GetEffectiveBaseDamage() * (1f + 0.2f * chargeTier)),
             new MoveType(Element.Fire, kind));
@@ -229,7 +229,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
     public void OnRangedHit(Transform player, SwordProjectile sword, Transform hitSource, EnemyController enemy, HashSet<UpgradeType> upgrades)
     {
-        Testing.CinemachineTrackingTargetFromGameManagerSetter.Shake();
+        // Shake is now centralised in EnemyController.TakeDamage (scaled by damage, covers all hit sources).
         enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Fire, GameManager.Instance.GetEffectiveBaseDamage() * GameManager.Instance.GetEffectiveRangedMultiplier()),
             new MoveType(Element.Fire, AttackKind.Ranged));
         if (upgrades.Contains(UpgradeType.Fire_RangedBurn))

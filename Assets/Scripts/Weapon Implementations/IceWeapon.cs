@@ -132,7 +132,7 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon
 
     public void OnMeleeHit(Transform player, EnemyController enemy, HashSet<UpgradeType> upgrades)
     {
-        Testing.CinemachineTrackingTargetFromGameManagerSetter.Shake();
+        // Shake is now centralised in EnemyController.TakeDamage (scaled by damage, covers all hit sources).
         enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Ice, GameManager.Instance.GetEffectiveBaseDamage() + strongHitBonusDmg * combo),
             new MoveType(Element.Ice, AttackKind.MeleeStrike));
 

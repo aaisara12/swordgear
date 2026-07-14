@@ -250,6 +250,7 @@ public class PlayerController : PlayerGameplayPawn
     {
         AudioSystem.Play(AudioSystem.Sound.Player_Hurt);
         Testing.CinemachineTrackingTargetFromGameManagerSetter.Shake();
+        CombatFeedbackFX.DamagePulse(); // red vignette + chromatic-aberration flash
         if (playerDamageFX == null) return;
         IAttackAnimator effect = PrefabPool.Instance!.Spawn(playerDamageFX, transform.position, Quaternion.identity).GetComponent<IAttackAnimator>();
         if (effect != null) effect.PlayAnimation();
@@ -335,6 +336,11 @@ public class PlayerController : PlayerGameplayPawn
 
     void PlayCatchExplosion()
     {
+        // Juice the catch — the payoff beat of the throw → recall → dash loop. Fires even if no FX prefab is
+        // wired, and is deliberately punchy since a dash-catch is a skillful moment worth rewarding.
+        HitStop.Do(0.05f);
+        Testing.CinemachineTrackingTargetFromGameManagerSetter.Shake(0.6f);
+
         if (catchExplosionFX == null)
         {
             return;
