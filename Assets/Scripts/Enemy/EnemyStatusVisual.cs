@@ -3,25 +3,24 @@
 using UnityEngine;
 
 /// <summary>
-/// Per-enemy status tint so burn / chill / static read differently on the enemy (the flyweight effect
-/// singletons can't hold per-enemy state). Multiplies the sprite colour — burn = orange, chill = steady
-/// cold blue, static = flickering yellow — so ice vs lightning are finally distinguishable at a glance.
+/// Per-enemy status VFX so burn / chill / static read on the enemy at a glance. Each active status shows its
+/// own looping particle effect — fire (burn), frost (chill), sparks (static) — parented to the enemy. The
+/// effects are independent, so a burning-AND-shocked enemy shows both at once (a single tint could only pick
+/// one). Purely cosmetic; the flyweight effect singletons can't hold per-enemy state, so this lives per enemy.
 ///
-/// Colour is a separate channel from the hit-flash / charge-telegraph (which swap the *material*), so the
-/// two don't fight: while the enemy flashes white the tint is briefly hidden, then reappears.
+/// Deliberately uses separate VFX GameObjects rather than the sprite colour, so status never fights the
+/// charge-up telegraph (which owns the sprite colour) or the hit-flash (which owns the material).
 /// </summary>
 public class EnemyStatusVisual : MonoBehaviour
 {
-    private static readonly Color BurnTint = new(1f, 0.55f, 0.25f, 1f);
-    private static readonly Color ChillTint = new(0.5f, 0.75f, 1f, 1f);
-    private static readonly Color StaticTint = new(1f, 0.95f, 0.35f, 1f);
-    private const float StaticFlickerHz = 12f;
+    private static GameObject? _burnPrefab;
+    private static GameObject? _chillPrefab;
+    private static GameObject? _staticPrefab;
+    private static bool _prefabsLoaded;
 
-    private SpriteRenderer[]? _sprites;
-    private Color[]? _baseColors;
-    private bool _burn;
-    private bool _chill;
-    private bool _static;
+    private GameObject? _burnVfx;
+    private GameObject? _chillVfx;
+    private GameObject? _staticVfx;
 
     /// <summary>Gets (or lazily adds) the status-visual component on an enemy.</summary>
     public static EnemyStatusVisual For(EnemyController enemy)
@@ -35,48 +34,73 @@ public class EnemyStatusVisual : MonoBehaviour
         return v;
     }
 
-    private void Awake()
+    private static void EnsurePrefabsLoaded()
     {
-        _sprites = GetComponentsInChildren<SpriteRenderer>(true);
-        _baseColors = new Color[_sprites.Length];
-        for (int i = 0; i < _sprites.Length; i++)
-        {
-            _baseColors[i] = _sprites[i] != null ? _sprites[i].color : Color.white;
-        }
-    }
-
-    public void SetBurn(bool on) => _burn = on;
-    public void SetChill(bool on) => _chill = on;
-    public void SetStatic(bool on) => _static = on;
-
-    private void LateUpdate()
-    {
-        if (_sprites == null || _baseColors == null)
+        if (_prefabsLoaded)
         {
             return;
         }
 
-        // Priority when several stack (rare): burn > static > chill. White == no tint (base colour).
-        Color tint = Color.white;
-        if (_burn)
+        _burnPrefab = Resources.Load<GameObject>("EnemyBurnVFX");
+        _chillPrefab = Resources.Load<GameObject>("EnemyChillVFX");
+        _staticPrefab = Resources.Load<GameObject>("EnemyStaticVFX");
+        _prefabsLoaded = true;
+    }
+
+    public void SetBurn(bool on)
+    {
+        EnsurePrefabsLoaded();
+        _burnVfx = Apply(_burnVfx, _burnPrefab, on);
+    }
+
+    public void SetChill(bool on)
+    {
+        EnsurePrefabsLoaded();
+        _chillVfx = Apply(_chillVfx, _chillPrefab, on);
+    }
+
+    public void SetStatic(bool on)
+    {
+        EnsurePrefabsLoaded();
+        _staticVfx = Apply(_staticVfx, _staticPrefab, on);
+    }
+
+    /// <summary>Lazily spawns the effect on first activation, then toggles it; returns the instance slot.</summary>
+    private GameObject? Apply(GameObject? instance, GameObject? prefab, bool on)
+    {
+        if (instance == null)
         {
-            tint = BurnTint;
-        }
-        else if (_static)
-        {
-            tint = Mathf.Repeat(Time.time * StaticFlickerHz, 1f) < 0.5f ? StaticTint : Color.white;
-        }
-        else if (_chill)
-        {
-            tint = ChillTint;
+            if (!on || prefab == null)
+            {
+                return null; // nothing to turn off, or no prefab wired
+            }
+
+            instance = Instantiate(prefab, transform);
+            instance.transform.localPosition = Vector3.zero;
+            RebaseSorting(instance);
         }
 
-        for (int i = 0; i < _sprites.Length; i++)
+        if (instance.activeSelf != on)
         {
-            if (_sprites[i] != null)
-            {
-                _sprites[i].color = _baseColors[i] * tint;
-            }
+            instance.SetActive(on);
+        }
+
+        return instance;
+    }
+
+    /// <summary>Render the effect (and any sub-emitters) just in front of the enemy's own sprite.</summary>
+    private void RebaseSorting(GameObject vfx)
+    {
+        SpriteRenderer? sprite = GetComponentInChildren<SpriteRenderer>();
+        if (sprite == null)
+        {
+            return;
+        }
+
+        foreach (ParticleSystemRenderer pr in vfx.GetComponentsInChildren<ParticleSystemRenderer>(true))
+        {
+            pr.sortingLayerID = sprite.sortingLayerID;
+            pr.sortingOrder = sprite.sortingOrder + 1;
         }
     }
 }
