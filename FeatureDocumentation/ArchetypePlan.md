@@ -80,7 +80,7 @@ The existing upgrade path already does nearly everything:
 | 04 | Earth **Gatling** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 05 | Earth **Buster** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 06 | Fire: charge is base kit and calls meteors | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 07 | Fire **Beams** | ☐ | ☐ | ☐ |
+| 07 | Fire **Beams** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 08 | Fire **Cluster bombs** | ☐ | ☐ | ☐ |
 | 09 | Dark: every Dark melee kill raises a shade | ☐ | ☐ | ☐ |
 | 10 | Dark **Horde** | ☐ | ☐ | ☐ |
@@ -179,8 +179,10 @@ Ice's tap thrust, Wind's reflecting tap.
 
 | | |
 |---|---|
-| **Adds** | `UpgradeType.Fire_Beams`, `Fire_Cluster`; `arch_fire_beams.asset`; `BeamStrike` (static, `Assets/Scripts/Combat/`, ~30 lines: CircleCast along a direction, stop at the first Arena wall, each enemy once → callback; places and Y-scales a pooled visual prefab). Its second user is commit 11. `FireBeam.prefab` (cartoon ray: flat bands + ink edge, flicker-fade clip) |
+| **Adds** | `UpgradeType.Fire_Beams`, `Fire_Cluster`; `arch_fire_beams.asset`; `BeamStrike` (static, `Assets/Scripts/Combat/`, ~30 lines: CircleCast along a direction, stop where the centre line meets an Arena wall, each enemy once → callback; places and Y-scales a pooled visual prefab). Its second user is commit 11. `FireBeam.prefab` (a cartoon jet of flame: flickering frames, gush-and-fade clip) |
 | **Effect** | Tap fires a ray (length 9, width 0.35, 1.0× to every enemy on it) instead of the fireball burst; the weak sweep stays. Charge fires one big ray instead of meteors (length 14, width 0.8 / 1.2 / 1.6 and 1.5× / 2.5× / 3.5× by tier). Beam hits apply Burn when Sear is owned, so Sear isn't stranded. Beams beats Cluster if both |
+| **Built** | `Prefabs/Fire/FireBeam.prefab`: a jet of flame, one sprite flipping between three SVG frames (`Visuals/Fire/Jet/`, ink rim → red → orange → yellow → white-hot core, three flame tongues) drawn 1.35× the hit width, plus an ember burst; `Animations/FireBeam/FireBeam_Flicker` 0.45s (gush out, flicker, thin and fade). Started as a laser of flat bands; restyled in review because it didn't read as fire. The wall stop is a centre-line ray: a full-width cast stopped a wide beam dead whenever the player stood beside a wall |
+| **Verified** | Three staged enemies in a line (two Physical, one Lightning): the tap ray hit all three for 1× (16 / 16 / 8 after the element matrix), the full charge for 3.5× (56 / 56 / 28). A frame captured mid-flash shows the beam laid along the line |
 | **Playtest** | Tap → a fire ray cuts through every enemy in line; hold → a fat beam |
 
 ### Commit 08 — Cluster bombs

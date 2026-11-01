@@ -16,6 +16,7 @@ MonoBehaviour:
   _loadedItems:
   - {fileID: 11400000, guid: 9015e987912a9a24783691aac825a933, type: 2}
   - {fileID: 11400000, guid: ec79b0838670b0145842fb1d3677fdc7, type: 2}
+  - {fileID: 11400000, guid: a0444cecab2beb14b96e51ab2bceb533, type: 2}
   - {fileID: 11400000, guid: 56073a201d7800745af959750bec4ebf, type: 2}
   - {fileID: 11400000, guid: 97f7290e3b91a22449e2ffa0091fa141, type: 2}
   - {fileID: 11400000, guid: 9995b8b3e62fa994db201263938043e7, type: 2}

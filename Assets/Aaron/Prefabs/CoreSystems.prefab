@@ -272,6 +272,21 @@ MonoBehaviour:
   meteorDamageMultiplier: 1.5
   meteorBurnTicks: 3
   chargeCooldown: 0.6
+  beamPrefab: {fileID: 6876447807412217171, guid: c9b7fab0f8f47fd4f893fcba6349180c, type: 3}
+  beamLifetime: 0.45
+  beamOriginOffset: 0.4
+  tapBeamLength: 9
+  tapBeamWidth: 0.35
+  tapBeamDamageMultiplier: 1
+  chargeBeamLength: 14
+  chargeBeamWidths:
+  - 0.8
+  - 1.2
+  - 1.6
+  chargeBeamDamageMultipliers:
+  - 1.5
+  - 2.5
+  - 3.5
   autoAimRadius: 10
   cleaveEffectObject: {fileID: 1768101877311086085, guid: 4c4245b12e70af749b34b50ca8dc1c85, type: 3}
   cleaveRadius: 5

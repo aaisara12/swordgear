@@ -27,6 +27,8 @@ public enum UpgradeType
     Light_Cadenza,                // tunes cycle in a fixed order; the charge repeats the last one
     Earth_Gatling,                // the built turret fires a stream of small rocks that speeds up while held
     Earth_Buster,                 // a much bigger rock that hits twice as hard on everything it drives through
+    Fire_Beams,                   // tap fires a ray instead of fireballs; the charge fires one big ray instead of meteors
+    Fire_Cluster,                 // fireballs split into homing sparks; every meteor is chased by smaller blasts
 }
 
 /// <summary>

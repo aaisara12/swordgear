@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad96bfb082fdbe542acbdf5d05406fd3, type: 3}
+  m_Name: arch_fire_beams
+  m_EditorClassIdentifier: Main::Shop.ArchetypeStoreItem
+  id: elem-upgrade-Fire_Beams
+  displayName: Beams
+  description: Archetype. Your tap fires a ray through every enemy in line instead
+    of fireballs, and your charge fires one huge ray instead of meteors. Locks out
+    Cluster Bombs.
+  cost: 100
+  icon: {fileID: -6685466616860816496, guid: fda8ea0e8d4f1f040b7d7c3db3657a2f, type: 3}
+  qualityTier: 3
+  elementUpgrade: 16
+  sibling: 17

@@ -6,6 +6,10 @@ using UnityEngine;
 /// Fire is the gun of the set — a spellblade. Every strike is a deliberately weak melee sweep that also
 /// launches a burst of homing fireballs, so the damage lives in the projectiles, not the blade. The
 /// charge calls meteors down onto the nearest enemy: one, three or five by how long it was held.
+/// <para>
+/// Archetypes: <b>Beams</b> trades the fireballs and meteors for instant rays; <b>Cluster</b> splits
+/// fireballs into homing sparks and chases each meteor with smaller blasts. Beams wins if both are owned.
+/// </para>
 /// </summary>
 /// <remarks>
 /// The charge is base kit, no upgrade needed (it used to sit behind <c>Fire_ChargeMelee</c>, now retired).
@@ -58,6 +62,22 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private float meteorDamageMultiplier = 1.5f;
     [SerializeField] private int meteorBurnTicks = 3;
     [SerializeField] private float chargeCooldown = 0.6f;
+
+    [Header("Archetype — Beams (Fire_Beams)")]
+    [Tooltip("The jet of flame: authored one unit long and wide along +Y, its gush and flicker in its own clip.")]
+    [SerializeField] private GameObject beamPrefab;
+    [Tooltip("Seconds before a beam returns to the pool. Match the beam's clip length.")]
+    [SerializeField] private float beamLifetime = 0.45f;
+    [SerializeField] private float beamOriginOffset = 0.4f;
+    [SerializeField] private float tapBeamLength = 9f;
+    [SerializeField] private float tapBeamWidth = 0.35f;
+    [Tooltip("× base damage, to every enemy on the tap's ray.")]
+    [SerializeField] private float tapBeamDamageMultiplier = 1f;
+    [SerializeField] private float chargeBeamLength = 14f;
+    [Tooltip("The charged ray's width, by charge tier.")]
+    [SerializeField] private float[] chargeBeamWidths = { 0.8f, 1.2f, 1.6f };
+    [Tooltip("× base damage, by charge tier.")]
+    [SerializeField] private float[] chargeBeamDamageMultipliers = { 1.5f, 2.5f, 3.5f };
 
     [Header("Aim")]
     [Tooltip("How far the aim snaps onto an enemy. Fireballs home and their own seek radius is 9, so the pointer must not stop short of where the projectile will hunt.")]
@@ -130,19 +150,66 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     {
         // A charge release arrives here too (ReleaseChargeAttack dispatches to OnTap); isCharging tells
         // them apart.
+        bool beams = upgrades.Contains(UpgradeType.Fire_Beams);
+        bool burn = upgrades.Contains(UpgradeType.Fire_RangedBurn);
+
         if (isCharging)
         {
             int tier = ChargeTier();
             ResetCharge();
-            CallMeteors(player, upgrades, tier);
+            if (beams)
+            {
+                FireBeam(player, chargeBeamLength, PerTier(chargeBeamWidths, tier, 1f), PerTier(chargeBeamDamageMultipliers, tier, 2f), burn);
+                AudioSystem.Play(AudioSystem.Sound.Slash_FireEruption);
+            }
+            else
+            {
+                CallMeteors(player, upgrades, tier);
+            }
+
             return chargeCooldown;
         }
 
         transform.position = MeleeAugmentUtility.ForwardOffset(player, distanceFromPlayer);
         transform.up = player.up;
         StartCoroutine(Swing(player));
-        StartCoroutine(FireballBurst(player));
+        if (beams)
+        {
+            FireBeam(player, tapBeamLength, tapBeamWidth, tapBeamDamageMultiplier, burn);
+        }
+        else
+        {
+            StartCoroutine(FireballBurst(player));
+        }
+
         return meleeCooldown;
+    }
+
+    private static float PerTier(float[] values, int tier, float fallback) =>
+        values.Length > 0 ? values[Mathf.Min(tier, values.Length - 1)] : fallback;
+
+    /// <summary>
+    /// Beams: an instant ray along the facing. Applies Burn with Sear, which otherwise only rides on the
+    /// meteors this archetype replaces.
+    /// </summary>
+    private void FireBeam(Transform player, float length, float width, float damageMultiplier, bool burn)
+    {
+        if (GameManager.Instance == null)
+        {
+            return;
+        }
+
+        float damage = GameManager.Instance.GetEffectiveBaseDamage() * damageMultiplier;
+        Vector2 origin = player.position + player.up * beamOriginOffset;
+        BeamStrike.Fire(origin, player.up, length, width, beamPrefab, beamLifetime, enemy =>
+        {
+            enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Fire, damage),
+                new MoveType(Element.Fire, AttackKind.Ranged));
+            if (burn)
+            {
+                GameManager.Instance.AddEffect(enemy, GameManager.EnemyEffect.Burn, meteorBurnTicks);
+            }
+        });
     }
 
     /// <summary>0 under half a charge, 1 from half, 2 at full.</summary>
