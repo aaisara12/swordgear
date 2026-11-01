@@ -82,7 +82,7 @@ The existing upgrade path already does nearly everything:
 | 06 | Fire: charge is base kit and calls meteors | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 07 | Fire **Beams** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 08 | Fire **Cluster bombs** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 09 | Dark: every Dark melee kill raises a shade | ☐ | ☐ | ☐ |
+| 09 | Dark: every Dark melee kill raises a shade | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 10 | Dark **Horde** | ☐ | ☐ | ☐ |
 | 11 | Dark **Abomination** | ☐ | ☐ | ☐ |
 | 12 | Ice: charge — spear rush | ☐ | ☐ | ☐ |
@@ -203,7 +203,8 @@ Ice's tap thrust, Wind's reflecting tap.
 | | |
 |---|---|
 | **Adds** | `DarkWeapon.Execute(enemy, damage, kind)`: capture target, hit, clear; the one path that can raise |
-| **Changes** | The blink-circle cut uses it, so its kills raise too ("execution with dark melee") |
+| **Changes** | The blink-circle cut uses it, so its kills raise too ("execution with dark melee"). Every execution now visibly raises a shade: at the cap the oldest (and faintest) makes way, and shades keep their distance from each other with a soft push (they stay triggers, so they never shove the player) instead of rising on top of their killer |
+| **Verified** | Two 1-HP enemies staged at the blink's landing: one charge release killed both and raised two shades (0 → 2). Added in review, after Horde raises looked random: six raises at a cap of 4 kept the newest four; three corpses executed on one spot spread to 0.77 of their touching distance within 2s |
 | **Playtest** | Killing with the circle cut raises a shade |
 
 ### Commit 10 — Horde

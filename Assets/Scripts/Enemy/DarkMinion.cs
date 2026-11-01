@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -44,6 +45,9 @@ public class DarkMinion : MonoBehaviour
     [SerializeField] private float sizeMultiplier = 1f;
     [Tooltip("Seconds of constant health drain from fully raised to collapsed.")]
     [SerializeField] private float drainSeconds = 8f;
+    [Tooltip("Shades step apart when closer than this, as a multiple of their two bodies' radii touching. " +
+             "Without it a new shade rises right on its killer and the pair reads as one. 0 lets them stack.")]
+    [SerializeField] private float personalSpace = 1f;
 
     private float damage;
     // Normalised: 1 when raised, 0 when it collapses. Nothing but the drain ever lowers it.
@@ -52,13 +56,35 @@ public class DarkMinion : MonoBehaviour
     private EnemyController? target;
     private Rigidbody2D? body;
 
+    // Every raised shade (the brute too), so each can keep its distance from the rest.
+    private static readonly List<DarkMinion> Raised = new List<DarkMinion>();
+    private float bodyRadius = 0.5f;
+
+    // The body's radius in the world: the collider's, at the size inherited from the corpse.
+    private float Footprint => bodyRadius * Mathf.Abs(transform.lossyScale.x);
+
     private void Awake()
     {
+        if (TryGetComponent(out CircleCollider2D circle))
+        {
+            bodyRadius = circle.radius;
+        }
+
         if (animator == null)
         {
             Debug.LogError("DarkMinion: animator is null");
             return;
         }
+    }
+
+    private void OnEnable()
+    {
+        Raised.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        Raised.Remove(this);
     }
 
     /// <summary>Raises the shade at full health, wearing the dead enemy's look and size.</summary>
@@ -144,23 +170,55 @@ public class DarkMinion : MonoBehaviour
     /// </remarks>
     private void Hunt()
     {
-        if (!ActiveEnemyRegistry.TryGetNearest(transform.position, Mathf.Infinity, out target, out _))
+        body ??= GetComponent<Rigidbody2D>();
+        Vector2 chase = Vector2.zero;
+        if (ActiveEnemyRegistry.TryGetNearest(transform.position, Mathf.Infinity, out target, out _) && target != null)
         {
-            if (body != null)
+            Vector2 toTarget = (Vector2)target.transform.position - (Vector2)transform.position;
+            chase = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : Vector2.zero;
+        }
+
+        // Shades converge on the same nearest enemy, so without the push they'd pile into one spot.
+        body.linearVelocity = Vector2.ClampMagnitude((chase + Separation()) * moveSpeed, moveSpeed);
+    }
+
+    /// <summary>
+    /// The push away from every other shade overlapping this one, stronger the deeper the overlap: shades
+    /// are triggers (so they never shove the player), and this is the only thing that keeps them apart.
+    /// </summary>
+    private Vector2 Separation()
+    {
+        Vector2 push = Vector2.zero;
+        if (personalSpace <= 0f)
+        {
+            return push;
+        }
+
+        Vector2 here = transform.position;
+        foreach (DarkMinion other in Raised)
+        {
+            if (other == this)
             {
-                body.linearVelocity = Vector2.zero;
+                continue;
             }
 
-            return;
+            Vector2 away = here - (Vector2)other.transform.position;
+            float space = (Footprint + other.Footprint) * personalSpace;
+            float distance = away.magnitude;
+            if (distance >= space)
+            {
+                continue;
+            }
+
+            // Dead on top of each other: any direction will do, the next frame sorts it out.
+            Vector2 direction = distance > 0.0001f ? away / distance : Random.insideUnitCircle.normalized;
+
+            // Stiff enough to hold its ground against the chase: shades all lean in on the same enemy, and a
+            // push no stronger than that lets them squeeze back into a pile.
+            push += direction * (3f * (1f - distance / space));
         }
 
-        if (target == null || body == null)
-        {
-            return;
-        }
-
-        Vector2 toTarget = (Vector2)target.transform.position - (Vector2)transform.position;
-        body.linearVelocity = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized * moveSpeed : Vector2.zero;
+        return push;
     }
 
     private void OnTriggerStay2D(Collider2D other)

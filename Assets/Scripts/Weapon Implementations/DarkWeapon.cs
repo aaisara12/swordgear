@@ -59,8 +59,8 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private GameObject minionPrefab;
     [Tooltip("Shade damage per hit, as a multiple of base.")]
     [SerializeField] private float minionDamageMultiplier = 0.6f;
-    [Tooltip("Ceiling on live shades. Without one, a good Dark run buries the arena and the player stops " +
-             "having to fight at all.")]
+    [Tooltip("Ceiling on live shades; at the ceiling the oldest makes way for the new one. Without one, a " +
+             "good Dark run buries the arena and the player stops having to fight at all.")]
     [SerializeField] private int maxLiveMinions = 4;
 
     [Header("Aim")]
@@ -249,12 +249,10 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             player.position = destination;
         }
 
+        // The circle is Dark melee too, so its kills raise shades like the swing's.
+        float circleDamage = GameManager.Instance.GetEffectiveBaseDamage() * circleDamageMultiplier;
         MeleeAugmentUtility.DamageEnemiesInRadius(destination, MeleeAugmentUtility.ScaleSeekRadius(circleRadius), enemy =>
-        {
-            enemy.TakeDamage(
-                GameManager.Instance.CalculateDamage(enemy.element, Element.Dark, GameManager.Instance.GetEffectiveBaseDamage() * circleDamageMultiplier),
-                new MoveType(Element.Dark, AttackKind.MeleeCharge));
-        });
+            Execute(enemy, circleDamage, AttackKind.MeleeCharge));
 
         AudioSystem.Play(AudioSystem.Sound.Slash_Basic);
 
@@ -288,7 +286,7 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     }
 
     /// <summary>
-    /// Damages the enemy, and raises a shade in its place if the blow killed it.
+    /// The swing's hit — an execution like any other Dark blow (see <see cref="Execute"/>).
     /// </summary>
     /// <remarks>
     /// The kill is detected through <c>EnemyController.OnAnyEnemyDeath</c>, which fires synchronously
@@ -300,6 +298,16 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// </para>
     /// </remarks>
     public void OnMeleeHit(Transform player, EnemyController enemy, HashSet<UpgradeType> upgrades)
+    {
+        Execute(enemy, GameManager.Instance.GetEffectiveBaseDamage() * meleeDamageMultiplier, AttackKind.MeleeStrike);
+    }
+
+    /// <summary>
+    /// A Dark blow: damages the enemy, and raises a shade in its place if the blow killed it. Every hit
+    /// that can raise goes through here.
+    /// </summary>
+    /// <param name="feedsCombo">False for blows the player didn't strike themselves (a shade's).</param>
+    public void Execute(EnemyController enemy, float damage, AttackKind kind, bool feedsCombo = true)
     {
         // Captured BEFORE the hit, because the death handler fires from inside TakeDamage and the enemy
         // is mid-teardown by then.
@@ -313,13 +321,14 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         executionScale = corpseRenderer != null ? corpseRenderer.transform.lossyScale : Vector3.one;
 
         enemy.TakeDamage(
-            GameManager.Instance.CalculateDamage(enemy.element, Element.Dark, GameManager.Instance.GetEffectiveBaseDamage() * meleeDamageMultiplier),
-            new MoveType(Element.Dark, AttackKind.MeleeStrike));
+            GameManager.Instance.CalculateDamage(enemy.element, Element.Dark, damage),
+            new MoveType(Element.Dark, kind),
+            feedsCombo: feedsCombo);
 
         executionTarget = null;
     }
 
-    /// <summary>Raises a shade where an enemy died, unless the arena already has its fill.</summary>
+    /// <summary>Raises a shade where an enemy died; at the cap, the oldest shade makes way for it.</summary>
     private void RaiseMinion(Vector3 position, Vector3 corpseScale, Sprite corpseSprite)
     {
         if (minionPrefab == null)
@@ -327,10 +336,18 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             return;
         }
 
-        liveMinions.RemoveAll(m => m == null);
-        if (liveMinions.Count >= maxLiveMinions)
+        if (maxLiveMinions <= 0)
         {
             return;
+        }
+
+        // Every execution visibly raises a shade: at the cap the oldest makes way. Shades fade as they
+        // drain, so the oldest is also the faintest, the one the player misses least.
+        liveMinions.RemoveAll(m => m == null);
+        while (liveMinions.Count >= maxLiveMinions)
+        {
+            Destroy(liveMinions[0].gameObject);
+            liveMinions.RemoveAt(0);
         }
 
         GameObject obj = Instantiate(minionPrefab, position, Quaternion.identity);
