@@ -85,7 +85,7 @@ The existing upgrade path already does nearly everything:
 | 09 | Dark: every Dark melee kill raises a shade | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 10 | Dark **Horde** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 11 | Dark **Abomination** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 12 | Ice: charge — spear rush | ☐ | ☐ | ☐ |
+| 12 | Ice: charge — spear rush | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 13 | Ice **Combo** | ☐ | ☐ | ☐ |
 | 14 | Ice **Zone** | ☐ | ☐ | ☐ |
 | 15 | Wind: charge — boomerang fan | ☐ | ☐ | ☐ |
@@ -238,6 +238,7 @@ Ice's tap thrust, Wind's reflecting tap.
 | **Adds** | `MeleeAugmentUtility.ClampToWall(origin, dir, distance, blockers)`, lifted from Dark's `ResolveBlinkDestination`, which now uses it. `IceWeapon : IMeleeChargeProvider` (Dark's small charge block, copied; max 0.8s) |
 | **Effect** | Release rushes along the facing for `lerp(2.5, 6, charge)`, clamped to walls, over 0.22s (attack-speed scaled), with i-frames for the ride. The stretched spear hitbox rides in front: 2.2× + Chill. Cooldown 0.8. The rush direction is cached for hit effects (the `player` argument in `OnMeleeHit` is not the player). Also removes the leftover `Debug.Log("Attack physical")` |
 | **Feel change** | A held press no longer thrusts on release; it rushes |
+| **Verified** | Full charge into three staged enemies (Lightning, Fire, Ice) 2 / 3.6 / 5.2 ahead: the player rushed 6.49 (6 × the range stat) and every enemy took the rush hit — 35.2 / 8.8 / 8.8, i.e. 17.6 (8 × 2.2) through the element matrix. Cooldown 0.8. A frame mid-rush shows the spear leading |
 | **Playtest** | Hold Ice → release → you charge spear-first through a line of enemies, chilling them |
 
 ### Commit 13 — Combo

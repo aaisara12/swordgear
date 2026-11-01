@@ -287,17 +287,8 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// BlinkTo sets the position outright with no collision check, so without this the charge could drop
     /// the player inside level geometry.
     /// </remarks>
-    private Vector2 ResolveBlinkDestination(Vector2 origin, Vector2 direction)
-    {
-        RaycastHit2D hit = Physics2D.Raycast(origin, direction, blinkDistance, blinkBlockers);
-        if (hit.collider == null)
-        {
-            return origin + direction * blinkDistance;
-        }
-
-        float safeDistance = Mathf.Max(0f, hit.distance - blinkWallMargin);
-        return origin + direction * safeDistance;
-    }
+    private Vector2 ResolveBlinkDestination(Vector2 origin, Vector2 direction) =>
+        MeleeAugmentUtility.ClampToWall(origin, direction, blinkDistance, blinkBlockers, blinkWallMargin);
 
     /// <summary>
     /// The swing's hit — an execution like any other Dark blow (see <see cref="Execute"/>).

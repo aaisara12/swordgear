@@ -44,6 +44,19 @@ public static class MeleeAugmentUtility
 
     public static float ScaleCooldown(float baseCooldown) => baseCooldown / AttackSpeedMultiplier;
 
+    /// <summary>
+    /// Where a straight move of <paramref name="distance"/> actually ends: the full way, or
+    /// <paramref name="wallMargin"/> short of the first <paramref name="blockers"/> collider in the way.
+    /// For moves that set the position outright (blinks, rushes, dashes) and would otherwise end inside a wall.
+    /// </summary>
+    public static Vector2 ClampToWall(Vector2 origin, Vector2 direction, float distance, LayerMask blockers, float wallMargin)
+    {
+        RaycastHit2D hit = Physics2D.Raycast(origin, direction, distance, blockers);
+        return hit.collider == null
+            ? origin + direction * distance
+            : origin + direction * Mathf.Max(0f, hit.distance - wallMargin);
+    }
+
     public static Vector3 ForwardOffset(Transform player, float baseDistance) =>
         player.position + player.up * ScaleDistance(baseDistance);
 

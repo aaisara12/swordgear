@@ -5,8 +5,9 @@ using UnityEngine;
 /// <summary>
 /// Ice is the spear: a single committed thrust with long reach and heavy damage, paid for with a slow
 /// attack rate. The hitbox is stretched along its local forward axis only — the spear pokes, it doesn't sweep.
+/// The charge points the spear and rushes the player down the line behind it, hitting everything on the way.
 /// </summary>
-public class IceWeapon : MonoBehaviour, IElementalWeapon
+public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 {
     [Header("Hitbox Spawning")]
     [SerializeField] private GameObject weakCollider;  // the spear thrust hitbox
@@ -30,6 +31,20 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon
     [SerializeField] private float meleeCooldown = 0.3f;
     [SerializeField] private int chillDuration = 5;
 
+    [Header("Charge — spear rush")]
+    [Tooltip("Seconds of hold for the longest rush.")]
+    [SerializeField] private float maxChargeTime = 0.8f;
+    [Tooltip("Rush length with almost no charge, and at full charge.")]
+    [SerializeField] private float rushMinDistance = 2.5f;
+    [SerializeField] private float rushMaxDistance = 6f;
+    [SerializeField] private float rushDuration = 0.22f;
+    [Tooltip("× base damage, to each enemy the spear runs through.")]
+    [SerializeField] private float rushDamageMultiplier = 2.2f;
+    [SerializeField] private float rushCooldown = 0.8f;
+    [Tooltip("Layers the rush stops short of (the arena walls), so it can't carry the player into one.")]
+    [SerializeField] private LayerMask rushBlockers = 1 << 7;
+    [SerializeField] private float rushWallMargin = 0.5f;
+
     [Header("Aim")]
     [Tooltip("How far the aim snaps onto an enemy. Past the 4.5 attack radius, since the spear's reach scale carries it further than a bare swing.")]
     [SerializeField] private float autoAimRadius = 7f;
@@ -38,6 +53,119 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon
     [SerializeField] private GameObject cleaveEffectObject;
     [SerializeField] private float cleaveRadius = 2.5f;
     [SerializeField] private float cleaveDuration = 0.4f;
+
+    private bool isCharging;
+    private float chargeDuration;
+
+    // While the rush runs, hits are rush hits, and their direction is the rush's (OnMeleeHit's player
+    // argument is not the player).
+    private bool rushing;
+    private Vector2 rushDirection;
+
+    // ---- IMeleeChargeProvider ----
+
+    public bool IsCharging => isCharging;
+
+    public float ChargeProgress =>
+        isCharging && maxChargeTime > 0f ? Mathf.Clamp01(chargeDuration / maxChargeTime) : 0f;
+
+    public bool IsMaxCharge =>
+        isCharging && maxChargeTime > 0f && chargeDuration >= maxChargeTime;
+
+    // No upgrade gate: the rush is Ice's baseline charge.
+    public bool CanShowChargeIndicator(HashSet<UpgradeType> upgrades, PlayerController player) =>
+        player.IsMeleeReady;
+
+    public void OnCharge(Transform player, HashSet<UpgradeType> upgrades, bool cancel = false)
+    {
+        if (cancel)
+        {
+            ResetCharge();
+            return;
+        }
+
+        if (isCharging)
+        {
+            return;
+        }
+
+        isCharging = true;
+        chargeDuration = 0f;
+    }
+
+    public void OnBuffEnd(Transform player, SwordProjectile sword, HashSet<UpgradeType> upgrades)
+    {
+        ResetCharge();
+    }
+
+    private void Update()
+    {
+        if (isCharging && chargeDuration < maxChargeTime)
+        {
+            chargeDuration = Mathf.Min(chargeDuration + Time.deltaTime, maxChargeTime);
+        }
+    }
+
+    private void ResetCharge()
+    {
+        isCharging = false;
+        chargeDuration = 0f;
+    }
+
+    /// <summary>
+    /// The rush: carries the player along their facing behind the stretched spear hitbox, with i-frames for
+    /// the ride, stopping short of any wall in the way.
+    /// </summary>
+    private IEnumerator Rush(Transform player, float charge)
+    {
+        float duration = MeleeAugmentUtility.ScaleSwingDuration(rushDuration);
+        float distance = MeleeAugmentUtility.ScaleDistance(Mathf.Lerp(rushMinDistance, rushMaxDistance, charge));
+
+        rushDirection = ((Vector2)player.up).sqrMagnitude > 0.001f ? ((Vector2)player.up).normalized : Vector2.up;
+        Vector2 start = player.position;
+        Vector2 destination = MeleeAugmentUtility.ClampToWall(start, rushDirection, distance, rushBlockers, rushWallMargin);
+
+        player.GetComponent<PlayerController>()?.GrantIFrames(duration);
+
+        float reach = MeleeAugmentUtility.ScaleDistance(distanceFromPlayer);
+        GameObject hitbox = PrefabPool.Instance!.Spawn(weakCollider, player.position + player.up * reach, Quaternion.identity);
+        hitbox.transform.up = rushDirection;
+        StretchForward(hitbox.transform, player);
+        MeleeAugmentUtility.ApplyRangeScale(hitbox.transform);
+        Vector3 hitboxOffset = hitbox.transform.position - player.position;
+
+        GameObject effect = null;
+        if (effectObject != null)
+        {
+            effect = PrefabPool.Instance!.Spawn(effectObject, player.position + player.up * reach, Quaternion.identity, player);
+            effect.transform.up = rushDirection;
+            effect.transform.localScale = Vector3.Scale(effect.transform.localScale, new Vector3(1f, reachScale, 1f));
+            MeleeAugmentUtility.ApplyRangeScale(effect.transform);
+            effect.GetComponent<IAttackAnimator>()?.PlayAnimation();
+        }
+
+        AudioSystem.Play(AudioSystem.Sound.Slash_IceEmpowered);
+        rushing = true;
+
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            float t = duration > 0f ? Mathf.Clamp01(elapsed / duration) : 1f;
+            player.position = Vector2.Lerp(start, destination, t);
+            hitbox.transform.position = player.position + hitboxOffset;
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        player.position = destination;
+        rushing = false;
+
+        PrefabPool.Instance!.Release(hitbox);
+        if (effect != null)
+        {
+            PrefabPool.Instance!.Release(effect);
+        }
+    }
 
     private IEnumerator Swing(Transform player)
     {
@@ -105,12 +233,21 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon
 
     public void Strike(Transform player)
     {
-        Debug.Log("Attack physical");
         StartCoroutine(Swing(player));
     }
 
     public float OnTap(Transform player, HashSet<UpgradeType> upgrades)
     {
+        // A charge release arrives here too (ReleaseChargeAttack dispatches to OnTap); isCharging tells
+        // them apart. The rush goes where the player faces — no seek-and-step, the aim is the point.
+        if (isCharging)
+        {
+            float charge = ChargeProgress;
+            ResetCharge();
+            StartCoroutine(Rush(player, charge));
+            return rushCooldown;
+        }
+
         float seekRadius = MeleeAugmentUtility.ScaleSeekRadius(attackRadius);
         if (!ActiveEnemyRegistry.TryGetNearest(player.position, seekRadius, out EnemyController nearestEnemy, out float shortestDistance))
         {
@@ -164,7 +301,7 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon
 
     public void OnMeleeHit(Transform player, EnemyController enemy, HashSet<UpgradeType> upgrades)
     {
-        float damage = GameManager.Instance.GetEffectiveBaseDamage() * meleeDamageMultiplier;
+        float damage = GameManager.Instance.GetEffectiveBaseDamage() * (rushing ? rushDamageMultiplier : meleeDamageMultiplier);
         enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Ice, damage),
             new MoveType(Element.Ice, AttackKind.MeleeStrike));
 
