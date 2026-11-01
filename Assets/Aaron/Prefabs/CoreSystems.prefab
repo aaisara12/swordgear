@@ -924,6 +924,24 @@ MonoBehaviour:
   dashFactor: 0.1
   meleeCooldown: 0.75
   chillDuration: 5
+  maxChargeTime: 0.8
+  rushMinDistance: 2.5
+  rushMaxDistance: 6
+  rushDuration: 0.22
+  rushDamageMultiplier: 2.2
+  rushCooldown: 0.8
+  rushBlockers:
+    serializedVersion: 2
+    m_Bits: 128
+  rushWallMargin: 0.5
+  comboReachMultiplier: 0.7
+  comboSpeedMultiplier: 1.7
+  comboJabs: 4
+  comboJabInterval: 0.09
+  comboJabDamageMultiplier: 0.9
+  zoneReachMultiplier: 1.4
+  zoneRushWidthMultiplier: 2.2
+  zoneShoveForce: 60
   autoAimRadius: 7
   cleaveEffectObject: {fileID: 6798840966112144939, guid: bc77e84f4ff291147b7aa7dc91398ffa, type: 3}
   cleaveRadius: 5

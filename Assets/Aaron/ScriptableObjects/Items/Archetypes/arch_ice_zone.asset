@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad96bfb082fdbe542acbdf5d05406fd3, type: 3}
+  m_Name: arch_ice_zone
+  m_EditorClassIdentifier: Main::Shop.ArchetypeStoreItem
+  id: elem-upgrade-Ice_Zone
+  displayName: Zone
+  description: Archetype. Your spear reaches much further, and your charged rush
+    is wider and shoves every enemy it hits out of your lane. Locks out Combo.
+  cost: 100
+  icon: {fileID: -8818361356930933056, guid: 0191b326963832f44813ddd40b91c359, type: 3}
+  qualityTier: 3
+  elementUpgrade: 21
+  sibling: 20

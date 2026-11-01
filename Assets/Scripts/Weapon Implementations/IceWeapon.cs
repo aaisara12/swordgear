@@ -56,6 +56,16 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [Tooltip("× base damage per jab.")]
     [SerializeField] private float comboJabDamageMultiplier = 0.9f;
 
+    [Header("Archetype — Zone (Ice_Zone)")]
+    [Tooltip("Tap reach as a multiple of the plain spear's.")]
+    [SerializeField] private float zoneReachMultiplier = 1.4f;
+    [Tooltip("How much wider the rush's hitbox is.")]
+    [SerializeField] private float zoneRushWidthMultiplier = 2.2f;
+    [Tooltip("How hard the rush shoves each enemy it hits along its line. An impulse inside the enemy's " +
+             "short knockback window, so roughly force × 0.06 units of travel (measured): 60 throws it ~3.5 " +
+             "on top of where the rush itself carries it.")]
+    [SerializeField] private float zoneShoveForce = 60f;
+
     [Header("Aim")]
     [Tooltip("How far the aim snaps onto an enemy. Past the 4.5 attack radius, since the spear's reach scale carries it further than a bare swing.")]
     [SerializeField] private float autoAimRadius = 7f;
@@ -71,7 +81,11 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     // While the rush runs, hits are rush hits, and their direction is the rush's (OnMeleeHit's player
     // argument is not the player).
     private bool rushing;
+    private bool zoneRush;
     private Vector2 rushDirection;
+
+    // Once per enemy per rush: a shoved enemy can drop out ahead of the moving hitbox and be run into again.
+    private readonly HashSet<EnemyController> rushHits = new HashSet<EnemyController>();
 
     // Combo's jabs reuse the swing's hitbox; their hits are told apart by time.
     private float jabbingUntil;
@@ -131,7 +145,7 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// The rush: carries the player along their facing behind the stretched spear hitbox, with i-frames for
     /// the ride, stopping short of any wall in the way.
     /// </summary>
-    private IEnumerator Rush(Transform player, float charge)
+    private IEnumerator Rush(Transform player, float charge, bool zone)
     {
         float duration = MeleeAugmentUtility.ScaleSwingDuration(rushDuration);
         float distance = MeleeAugmentUtility.ScaleDistance(Mathf.Lerp(rushMinDistance, rushMaxDistance, charge));
@@ -146,6 +160,11 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         GameObject hitbox = PrefabPool.Instance!.Spawn(weakCollider, player.position + player.up * reach, Quaternion.identity);
         hitbox.transform.up = rushDirection;
         StretchForward(hitbox.transform, player, reachScale);
+        if (zone)
+        {
+            hitbox.transform.localScale = Vector3.Scale(hitbox.transform.localScale, new Vector3(zoneRushWidthMultiplier, 1f, 1f));
+        }
+
         MeleeAugmentUtility.ApplyRangeScale(hitbox.transform);
         Vector3 hitboxOffset = hitbox.transform.position - player.position;
 
@@ -160,7 +179,9 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         }
 
         AudioSystem.Play(AudioSystem.Sound.Slash_IceEmpowered);
+        rushHits.Clear();
         rushing = true;
+        zoneRush = zone;
 
         float elapsed = 0f;
         while (elapsed < duration)
@@ -174,6 +195,7 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         player.position = destination;
         rushing = false;
+        zoneRush = false;
 
         PrefabPool.Instance!.Release(hitbox);
         if (effect != null)
@@ -247,10 +269,14 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         hitbox.position += player.up * (-nearEdge * (reach - 1f));
     }
 
+    /// <remarks>Combo wins over Zone if both are somehow owned.</remarks>
     public void Strike(Transform player, HashSet<UpgradeType> upgrades)
     {
         bool combo = upgrades.Contains(UpgradeType.Ice_Combo);
-        StartCoroutine(Swing(player, combo ? reachScale * comboReachMultiplier : reachScale, combo ? comboSpeedMultiplier : 1f));
+        float reach = combo ? reachScale * comboReachMultiplier
+            : upgrades.Contains(UpgradeType.Ice_Zone) ? reachScale * zoneReachMultiplier
+            : reachScale;
+        StartCoroutine(Swing(player, reach, combo ? comboSpeedMultiplier : 1f));
     }
 
     /// <summary>Combo's charge: a quick string of short jabs along the facing instead of the rush.</summary>
@@ -283,7 +309,7 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             }
             else
             {
-                StartCoroutine(Rush(player, charge));
+                StartCoroutine(Rush(player, charge, upgrades.Contains(UpgradeType.Ice_Zone)));
             }
 
             return rushCooldown;
@@ -344,12 +370,23 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
     public void OnMeleeHit(Transform player, EnemyController enemy, HashSet<UpgradeType> upgrades)
     {
+        if (rushing && !rushHits.Add(enemy))
+        {
+            return;
+        }
+
         float multiplier = rushing ? rushDamageMultiplier : Jabbing ? comboJabDamageMultiplier : meleeDamageMultiplier;
         float damage = GameManager.Instance.GetEffectiveBaseDamage() * multiplier;
         enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Ice, damage),
             new MoveType(Element.Ice, AttackKind.MeleeStrike));
 
         GameManager.Instance.AddEffect(enemy, GameManager.EnemyEffect.Chill, chillDuration);
+
+        // Zone: the wide rush bulldozes what it hits out along its own line.
+        if (zoneRush)
+        {
+            enemy.ApplyPull((Vector2)enemy.transform.position + rushDirection, zoneShoveForce);
+        }
     }
 
     float flightTime = 0f;

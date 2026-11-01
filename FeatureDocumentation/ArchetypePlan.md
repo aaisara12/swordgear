@@ -87,7 +87,7 @@ The existing upgrade path already does nearly everything:
 | 11 | Dark **Abomination** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 12 | Ice: charge — spear rush | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 13 | Ice **Combo** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 14 | Ice **Zone** | ☐ | ☐ | ☐ |
+| 14 | Ice **Zone** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 15 | Wind: charge — boomerang fan | ☐ | ☐ | ☐ |
 | 16 | Wind **Enlarge** | ☐ | ☐ | ☐ |
 | 17 | Wind **Absorb** | ☐ | ☐ | ☐ |
@@ -256,6 +256,8 @@ Ice's tap thrust, Wind's reflecting tap.
 |---|---|
 | **Adds** | `arch_ice_zone.asset` |
 | **Effect** | Tap reach ×1.4. Rush hitbox width ×2.2, and every enemy it hits is shoved along the rush with the existing `EnemyController.ApplyPull(enemyPos + rushDir, force)`, so no new knockback API |
+| **Tuned** | The spear box is already 3.96 wide, so the side test sits 3 out. `ApplyPull` moves an enemy only ~force × 0.06 inside its knockback window, so the shove is 60, not the 9 first written. A shoved enemy could drop out ahead of the moving hitbox and be run into again, so every rush now hits each enemy once (`rushHits`) — plain rushes included |
+| **Verified** | Same staging, plain vs Zone rush: the enemy 3 to the side took 0 vs 35.2 (wider box); the one in the lane was thrown 1.36 vs 4.62 along the rush, hit once either way |
 | **Playtest** | Longer thrusts; the rush bulldozes enemies out of your lane |
 
 ---
