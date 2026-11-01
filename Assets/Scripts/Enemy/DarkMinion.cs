@@ -49,6 +49,20 @@ public class DarkMinion : MonoBehaviour
              "Without it a new shade rises right on its killer and the pair reads as one. 0 lets them stack.")]
     [SerializeField] private float personalSpace = 1f;
 
+    [Header("Brute options (Dark's Abomination) — leave at 0 for a plain shade")]
+    [Tooltip("When above 0, it stays by the player: it only hunts enemies within this distance of them, " +
+             "and walks back to them otherwise.")]
+    [SerializeField] private float leashRadius = 0f;
+    [Tooltip("When above 0, it attacks the nearest enemy within this range with a ray every attackInterval " +
+             "instead of by contact, standing still to fire.")]
+    [SerializeField] private float rayRange = 0f;
+    [SerializeField] private float rayWidth = 0.6f;
+    [Tooltip("The ray's visual: authored one unit long and wide along +Y (see BeamStrike).")]
+    [SerializeField] private GameObject? rayPrefab;
+    [SerializeField] private float rayLifetime = 0.3f;
+    [Tooltip("How close to the player it settles when there's nothing to hunt.")]
+    [SerializeField] private float heelDistance = 1.5f;
+
     private float damage;
     // Normalised: 1 when raised, 0 when it collapses. Nothing but the drain ever lowers it.
     private float health;
@@ -106,6 +120,7 @@ public class DarkMinion : MonoBehaviour
 
         // Inherit the corpse's on-screen size. The sprite alone renders at its native scale, which for most
         // enemies is far smaller than they actually appear.
+        // A zero scale keeps the prefab's own size (the brute is raised that way, wearing its own sprite).
         if (corpseScale.sqrMagnitude > 0.0001f)
         {
             transform.localScale = corpseScale * sizeMultiplier;
@@ -133,16 +148,116 @@ public class DarkMinion : MonoBehaviour
         StartCoroutine(Live());
     }
 
+    /// <summary>Tops its health back up (Abomination: each new execution feeds the brute).</summary>
+    public void Feed(float amount)
+    {
+        health = Mathf.Min(1f, health + amount);
+
+        // Re-seek the drain fade to the new health so the two stay in step.
+        if (animator != null && animator.runtimeAnimatorController != null)
+        {
+            animator.Play(0, 0, 1f - health);
+        }
+    }
+
     private IEnumerator Live()
     {
         while (health > 0f)
         {
             health -= Time.deltaTime / Mathf.Max(0.01f, drainSeconds);
-            Hunt();
+            if (rayRange > 0f)
+            {
+                GuardAndFire();
+            }
+            else
+            {
+                Hunt();
+            }
+
             yield return null;
         }
 
         Destroy(gameObject);
+    }
+
+    /// <summary>
+    /// The brute's step: hold position and fire at the nearest enemy in range of it (and, with a leash,
+    /// near the player); with nothing to shoot, close on the nearest leashed enemy, else heel to the player.
+    /// </summary>
+    private void GuardAndFire()
+    {
+        body ??= GetComponent<Rigidbody2D>();
+        Vector2 here = transform.position;
+
+        if (TryGetLeashedTarget(rayRange, out EnemyController? inRange) && inRange != null)
+        {
+            body.linearVelocity = Vector2.zero;
+            if (Time.time >= nextAttackTime && GameManager.Instance != null)
+            {
+                nextAttackTime = Time.time + attackInterval;
+                Vector2 aim = (Vector2)inRange.transform.position - here;
+                BeamStrike.Fire(here, aim, rayRange, rayWidth, rayPrefab, rayLifetime, enemy =>
+                    enemy.TakeDamage(
+                        GameManager.Instance.CalculateDamage(enemy.element, Element.Dark, damage),
+                        new MoveType(Element.Dark, AttackKind.Ranged),
+                        feedsCombo: false));
+            }
+
+            return;
+        }
+
+        Vector2 destination;
+        if (TryGetLeashedTarget(Mathf.Infinity, out EnemyController? leashed) && leashed != null)
+        {
+            destination = leashed.transform.position;
+        }
+        else if (GameManager.Instance != null && GameManager.Instance.player != null
+                 && Vector2.Distance(here, GameManager.Instance.player.transform.position) > heelDistance)
+        {
+            destination = GameManager.Instance.player.transform.position;
+        }
+        else
+        {
+            body.linearVelocity = Vector2.zero;
+            return;
+        }
+
+        Vector2 toward = destination - here;
+        body.linearVelocity = toward.sqrMagnitude > 0.0001f ? toward.normalized * moveSpeed : Vector2.zero;
+    }
+
+    /// <summary>The nearest enemy within <paramref name="range"/> of this actor that is also inside the leash.</summary>
+    private bool TryGetLeashedTarget(float range, out EnemyController? found)
+    {
+        found = null;
+        float best = range;
+        Vector2 here = transform.position;
+        Vector2? player = GameManager.Instance != null && GameManager.Instance.player != null
+            ? (Vector2)GameManager.Instance.player.transform.position
+            : null;
+
+        foreach (EnemyController enemy in ActiveEnemyRegistry.All)
+        {
+            if (enemy == null)
+            {
+                continue;
+            }
+
+            Vector2 at = enemy.transform.position;
+            if (leashRadius > 0f && player.HasValue && Vector2.Distance(at, player.Value) > leashRadius)
+            {
+                continue;
+            }
+
+            float distance = Vector2.Distance(here, at);
+            if (distance <= best)
+            {
+                best = distance;
+                found = enemy;
+            }
+        }
+
+        return found != null;
     }
 
     /// <summary>
@@ -229,7 +344,8 @@ public class DarkMinion : MonoBehaviour
 
     private void OnTriggerStay2D(Collider2D other)
     {
-        if (Time.time < nextAttackTime || !other.CompareTag("Enemy"))
+        // A ray-armed brute only fires; contact does nothing.
+        if (rayRange > 0f || Time.time < nextAttackTime || !other.CompareTag("Enemy"))
         {
             return;
         }

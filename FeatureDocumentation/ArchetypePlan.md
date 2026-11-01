@@ -84,7 +84,7 @@ The existing upgrade path already does nearly everything:
 | 08 | Fire **Cluster bombs** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 09 | Dark: every Dark melee kill raises a shade | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 10 | Dark **Horde** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 11 | Dark **Abomination** | ☐ | ☐ | ☐ |
+| 11 | Dark **Abomination** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 12 | Ice: charge — spear rush | ☐ | ☐ | ☐ |
 | 13 | Ice **Combo** | ☐ | ☐ | ☐ |
 | 14 | Ice **Zone** | ☐ | ☐ | ☐ |
@@ -220,9 +220,11 @@ Ice's tap thrust, Wind's reflecting tap.
 
 | | |
 |---|---|
-| **Adds** | `arch_dark_abomination.asset`; `DarkBrute.prefab`, a **variant** of DarkShade (bigger, void-particle child, `drainSeconds` 20); `VoidRay.prefab` (a purple variant of FireBeam) |
+| **Adds** | `arch_dark_abomination.asset`; `DarkBrute.prefab`, a **variant** of DarkShade (bigger, void-particle child, `drainSeconds` 20); `VoidRay.prefab` (a violet laser ray) |
 | **Changes** | `DarkMinion` gains three opt-in options the brute variant turns on, with no subclass: `Feed(amount)` (adds health and re-seeks the drain animator so the fade stays in sync); `leashRadius` (only hunts enemies near the player, otherwise walks back to the player); `rayRange` (attacks the nearest enemy in range with `BeamStrike` + VoidRay every `attackInterval` instead of contact damage). Shades leave all three off |
 | **Effect** | With Abomination, the first execution raises the brute (it keeps its own sprite: `Raise(null, …)`), and each later execution feeds it +35% health instead of raising a shade. Abomination beats Horde if both |
+| **Built** | `Prefabs/Dark/DarkBrute.prefab` (DarkShade variant: ×3 size, wears the melee enemy's sprite, purple void aura with an ink rim, drain 20s, leash 6, ray range 7 every 1.2s) and `Prefabs/Dark/VoidRay.prefab` (a violet laser: flat bands + muzzle flare, its own `Animations/VoidRay/VoidRay_Flash` 0.3s width pulse) |
+| **Verified** | Horde 48 / Abomination 51 appearances in 300 Elite rolls, then 0 / 0 after taking Abomination. Two executions → one brute, no shades. The brute's ray hit an enemy 4.5 away twice in 2.8s (2 × 8); an execution at half health fed it 0.50 → 0.85; it drains out over 20s. A frame captured on the ray shows the brute and its beam |
 | **Playtest** | Your first execution raises one big brute that stays by you and zaps enemies with a purple ray; more kills heal it |
 
 ---

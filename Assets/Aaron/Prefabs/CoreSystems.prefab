@@ -200,6 +200,10 @@ MonoBehaviour:
   minionPrefab: {fileID: 8084453072019747188, guid: e9dc55e24a89d6845b018b6838a6d041, type: 3}
   minionDamageMultiplier: 0.6
   maxLiveMinions: 4
+  hordeMaxLiveMinions: 6
+  brutePrefab: {fileID: 1022919088330279982, guid: 9800b329f17758543afdc045ad1327b2, type: 3}
+  bruteFeedAmount: 0.35
+  bruteDamageMultiplier: 1
   autoAimRadius: 6
 --- !u!1 &2095857230064898771
 GameObject:
@@ -287,6 +291,16 @@ MonoBehaviour:
   - 1.5
   - 2.5
   - 3.5
+  clusterSparks: 3
+  clusterSparkScale: 0.6
+  clusterSparkDamageMultiplier: 0.25
+  clusterSparkOffset: 0.9
+  clusterBlasts: 3
+  clusterBlastDelay: 0.25
+  clusterBlastRingRadius: 1.4
+  clusterBlastRadius: 1
+  clusterBlastDamageMultiplier: 0.5
+  clusterBlastVisualScale: 0.6
   autoAimRadius: 10
   cleaveEffectObject: {fileID: 1768101877311086085, guid: 4c4245b12e70af749b34b50ca8dc1c85, type: 3}
   cleaveRadius: 5

@@ -67,6 +67,15 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [Tooltip("The shade ceiling with Horde, whose shades raise shades of their own.")]
     [SerializeField] private int hordeMaxLiveMinions = 6;
 
+    [Header("Archetype — Abomination (Dark_Abomination)")]
+    [Tooltip("The one big brute executions raise instead of shades: a DarkShade variant with the leash " +
+             "and ray options turned on and its own sprite.")]
+    [SerializeField] private GameObject brutePrefab;
+    [Tooltip("Health each later execution gives back to the brute, as a fraction of full.")]
+    [SerializeField] private float bruteFeedAmount = 0.35f;
+    [Tooltip("The brute's ray damage, as a multiple of base.")]
+    [SerializeField] private float bruteDamageMultiplier = 1f;
+
     [Header("Aim")]
     [Tooltip("A shade past Physical's 5: the scythe's arc reaches further than a sword swing, but Dark " +
              "is still a melee element that has to close the distance.")]
@@ -77,6 +86,7 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     private bool isCharging;
     private float chargeDuration;
     private readonly List<DarkMinion> liveMinions = new List<DarkMinion>();
+    private DarkMinion brute;
 
     // The enemy currently being struck, so the death handler knows the kill was ours.
     private EnemyController executionTarget;
@@ -341,6 +351,13 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         }
 
         // Read live rather than handed down: a shade's kill raises through here with no upgrade set in hand.
+        // Abomination wins if both are somehow owned.
+        if (ElementManager.Instance != null && ElementManager.Instance.HasUpgrade(UpgradeType.Dark_Abomination))
+        {
+            RaiseOrFeedBrute(position);
+            return;
+        }
+
         bool horde = ElementManager.Instance != null && ElementManager.Instance.HasUpgrade(UpgradeType.Dark_Horde);
 
         int cap = horde ? hordeMaxLiveMinions : maxLiveMinions;
@@ -369,6 +386,35 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         minion.Raise(corpseSprite, corpseScale, GameManager.Instance.GetEffectiveBaseDamage() * minionDamageMultiplier,
             horde ? this : null);
         liveMinions.Add(minion);
+    }
+
+    /// <summary>
+    /// Abomination: the first execution raises the brute where the enemy fell; every later one feeds it
+    /// instead of raising a shade.
+    /// </summary>
+    private void RaiseOrFeedBrute(Vector3 position)
+    {
+        if (brute != null)
+        {
+            brute.Feed(bruteFeedAmount);
+            return;
+        }
+
+        if (brutePrefab == null)
+        {
+            return;
+        }
+
+        GameObject obj = Instantiate(brutePrefab, position, Quaternion.identity);
+        brute = obj.GetComponent<DarkMinion>();
+        if (brute == null)
+        {
+            Destroy(obj);
+            return;
+        }
+
+        // No corpse sprite or scale: the brute wears its own.
+        brute.Raise(null, Vector3.zero, GameManager.Instance.GetEffectiveBaseDamage() * bruteDamageMultiplier);
     }
 
     // Ranged hooks are dormant while the sword throw is the ultimate, but implemented rather than

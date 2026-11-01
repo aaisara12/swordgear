@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _folderToLoadFrom: Assets/Aaron/ScriptableObjects/Items
   _loadedItems:
+  - {fileID: 11400000, guid: 8bd5b6485698bb74b9a3b90de1cbd5b5, type: 2}
   - {fileID: 11400000, guid: f9a30887f899bd944b414e4d9f5f9f2c, type: 2}
   - {fileID: 11400000, guid: 9015e987912a9a24783691aac825a933, type: 2}
   - {fileID: 11400000, guid: ec79b0838670b0145842fb1d3677fdc7, type: 2}
