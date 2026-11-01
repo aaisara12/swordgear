@@ -45,6 +45,17 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private LayerMask rushBlockers = 1 << 7;
     [SerializeField] private float rushWallMargin = 0.5f;
 
+    [Header("Archetype — Combo (Ice_Combo)")]
+    [Tooltip("Tap reach as a fraction of the plain spear's.")]
+    [SerializeField] private float comboReachMultiplier = 0.7f;
+    [Tooltip("How much faster the tap swings and recovers.")]
+    [SerializeField] private float comboSpeedMultiplier = 1.7f;
+    [Tooltip("The charge becomes this many quick jabs instead of the rush.")]
+    [SerializeField] private int comboJabs = 4;
+    [SerializeField] private float comboJabInterval = 0.09f;
+    [Tooltip("× base damage per jab.")]
+    [SerializeField] private float comboJabDamageMultiplier = 0.9f;
+
     [Header("Aim")]
     [Tooltip("How far the aim snaps onto an enemy. Past the 4.5 attack radius, since the spear's reach scale carries it further than a bare swing.")]
     [SerializeField] private float autoAimRadius = 7f;
@@ -61,6 +72,10 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     // argument is not the player).
     private bool rushing;
     private Vector2 rushDirection;
+
+    // Combo's jabs reuse the swing's hitbox; their hits are told apart by time.
+    private float jabbingUntil;
+    private bool Jabbing => Time.time < jabbingUntil;
 
     // ---- IMeleeChargeProvider ----
 
@@ -130,7 +145,7 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         float reach = MeleeAugmentUtility.ScaleDistance(distanceFromPlayer);
         GameObject hitbox = PrefabPool.Instance!.Spawn(weakCollider, player.position + player.up * reach, Quaternion.identity);
         hitbox.transform.up = rushDirection;
-        StretchForward(hitbox.transform, player);
+        StretchForward(hitbox.transform, player, reachScale);
         MeleeAugmentUtility.ApplyRangeScale(hitbox.transform);
         Vector3 hitboxOffset = hitbox.transform.position - player.position;
 
@@ -167,18 +182,19 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         }
     }
 
-    private IEnumerator Swing(Transform player)
+    /// <summary>One thrust. <paramref name="reach"/> is the forward stretch; <paramref name="speed"/> divides its duration.</summary>
+    private IEnumerator Swing(Transform player, float reach, float speed)
     {
-        float reach = MeleeAugmentUtility.ScaleDistance(distanceFromPlayer);
-        float duration = MeleeAugmentUtility.ScaleSwingDuration(swingDuration);
-        Vector3 spawnPos = player.position + player.up * reach;
+        float offset = MeleeAugmentUtility.ScaleDistance(distanceFromPlayer);
+        float duration = MeleeAugmentUtility.ScaleSwingDuration(swingDuration) / Mathf.Max(0.01f, speed);
+        Vector3 spawnPos = player.position + player.up * offset;
 
         GameObject weaponHitbox = PrefabPool.Instance!.Spawn(weakCollider, spawnPos, Quaternion.identity);
         Animator anim = weaponHitbox.GetComponentInChildren<Animator>();
         weaponHitbox.transform.up = player.up;
 
         // Stretch forward only: scaling local Y lengthens the thrust, X is left alone so it never widens.
-        StretchForward(weaponHitbox.transform, player);
+        StretchForward(weaponHitbox.transform, player, reach);
         MeleeAugmentUtility.ApplyRangeScale(weaponHitbox.transform);
 
         float elapsedTime = 0f;
@@ -188,7 +204,7 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         {
             effect = PrefabPool.Instance!.Spawn(effectObject, spawnPos, Quaternion.identity, player);
             effect.transform.up = player.up;
-            effect.transform.localScale = Vector3.Scale(effect.transform.localScale, new Vector3(1f, reachScale, 1f));
+            effect.transform.localScale = Vector3.Scale(effect.transform.localScale, new Vector3(1f, reach, 1f));
             MeleeAugmentUtility.ApplyRangeScale(effect.transform);
             AudioSystem.Play(AudioSystem.Sound.Slash_IceEmpowered);
             IAttackAnimator attackAnimator = effect.GetComponent<IAttackAnimator>();
@@ -217,9 +233,9 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// where it was. Without the slide, scaling a box whose offset is forward of its origin also grows it
     /// backwards through the player.
     /// </summary>
-    private void StretchForward(Transform hitbox, Transform player)
+    private void StretchForward(Transform hitbox, Transform player, float reach)
     {
-        hitbox.localScale = Vector3.Scale(hitbox.localScale, new Vector3(1f, reachScale, 1f));
+        hitbox.localScale = Vector3.Scale(hitbox.localScale, new Vector3(1f, reach, 1f));
 
         BoxCollider2D box = hitbox.GetComponent<BoxCollider2D>();
         if (box == null)
@@ -228,31 +244,58 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         }
 
         float nearEdge = box.offset.y - box.size.y * 0.5f;
-        hitbox.position += player.up * (-nearEdge * (reachScale - 1f));
+        hitbox.position += player.up * (-nearEdge * (reach - 1f));
     }
 
-    public void Strike(Transform player)
+    public void Strike(Transform player, HashSet<UpgradeType> upgrades)
     {
-        StartCoroutine(Swing(player));
+        bool combo = upgrades.Contains(UpgradeType.Ice_Combo);
+        StartCoroutine(Swing(player, combo ? reachScale * comboReachMultiplier : reachScale, combo ? comboSpeedMultiplier : 1f));
+    }
+
+    /// <summary>Combo's charge: a quick string of short jabs along the facing instead of the rush.</summary>
+    private IEnumerator JabFlurry(Transform player)
+    {
+        float reach = reachScale * comboReachMultiplier;
+        float jabLength = MeleeAugmentUtility.ScaleSwingDuration(swingDuration) / comboSpeedMultiplier;
+        jabbingUntil = Time.time + comboJabInterval * comboJabs + jabLength;
+
+        for (int i = 0; i < comboJabs; i++)
+        {
+            StartCoroutine(Swing(player, reach, comboSpeedMultiplier));
+            yield return new WaitForSeconds(comboJabInterval);
+        }
     }
 
     public float OnTap(Transform player, HashSet<UpgradeType> upgrades)
     {
         // A charge release arrives here too (ReleaseChargeAttack dispatches to OnTap); isCharging tells
         // them apart. The rush goes where the player faces — no seek-and-step, the aim is the point.
+        bool combo = upgrades.Contains(UpgradeType.Ice_Combo);
+
         if (isCharging)
         {
             float charge = ChargeProgress;
             ResetCharge();
-            StartCoroutine(Rush(player, charge));
+            if (combo)
+            {
+                StartCoroutine(JabFlurry(player));
+            }
+            else
+            {
+                StartCoroutine(Rush(player, charge));
+            }
+
             return rushCooldown;
         }
+
+        float cooldown = combo ? meleeCooldown / comboSpeedMultiplier : meleeCooldown;
 
         float seekRadius = MeleeAugmentUtility.ScaleSeekRadius(attackRadius);
         if (!ActiveEnemyRegistry.TryGetNearest(player.position, seekRadius, out EnemyController nearestEnemy, out float shortestDistance))
         {
-            Strike(player);
-            return meleeCooldown;
+            Strike(player, upgrades);
+            return cooldown;
         }
 
         Vector2 direction = ((Vector2)nearestEnemy.transform.position - (Vector2)player.position).normalized;
@@ -260,8 +303,8 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         Vector2 dashPosition = (Vector2)player.position + direction * (shortestDistance * dashFactor);
         player.position = dashPosition;
-        Strike(player);
-        return meleeCooldown;
+        Strike(player, upgrades);
+        return cooldown;
     }
 
     public void Cleave(Transform player, HashSet<UpgradeType> upgrades)
@@ -301,7 +344,8 @@ public class IceWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
     public void OnMeleeHit(Transform player, EnemyController enemy, HashSet<UpgradeType> upgrades)
     {
-        float damage = GameManager.Instance.GetEffectiveBaseDamage() * (rushing ? rushDamageMultiplier : meleeDamageMultiplier);
+        float multiplier = rushing ? rushDamageMultiplier : Jabbing ? comboJabDamageMultiplier : meleeDamageMultiplier;
+        float damage = GameManager.Instance.GetEffectiveBaseDamage() * multiplier;
         enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Ice, damage),
             new MoveType(Element.Ice, AttackKind.MeleeStrike));
 

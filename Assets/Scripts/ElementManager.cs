@@ -31,6 +31,8 @@ public enum UpgradeType
     Fire_Cluster,                 // fireballs split into homing sparks; every meteor is chased by smaller blasts
     Dark_Horde,                   // shades' kills raise more shades, up to a bigger cap
     Dark_Abomination,             // executions raise and feed one big brute with a void ray instead of shades
+    Ice_Combo,                    // shorter, much faster pokes; the charge becomes a four-jab flurry
+    Ice_Zone,                     // longer pokes; the rush is wider and shoves enemies along it
 }
 
 /// <summary>

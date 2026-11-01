@@ -86,7 +86,7 @@ The existing upgrade path already does nearly everything:
 | 10 | Dark **Horde** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 11 | Dark **Abomination** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 12 | Ice: charge — spear rush | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 13 | Ice **Combo** | ☐ | ☐ | ☐ |
+| 13 | Ice **Combo** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 14 | Ice **Zone** | ☐ | ☐ | ☐ |
 | 15 | Wind: charge — boomerang fan | ☐ | ☐ | ☐ |
 | 16 | Wind **Enlarge** | ☐ | ☐ | ☐ |
@@ -247,6 +247,7 @@ Ice's tap thrust, Wind's reflecting tap.
 |---|---|
 | **Adds** | `UpgradeType.Ice_Combo`, `Ice_Zone`; `arch_ice_combo.asset` |
 | **Effect** | Tap reach ×0.7 (through `StretchForward`), swing and cooldown ÷1.7. Charge becomes 4 jabs 0.09s apart along the facing (0.9× each, Chill) instead of the rush. Combo beats Zone if both |
+| **Verified** | One Ice enemy 1.4 ahead: a Combo tap returned cooldown 0.441 against the plain tap's 0.750 (÷1.7), same 1.8× hit; the charge landed all four jabs — 14.4 = 4 × (8 × 0.9 × 0.5 same-element) — instead of rushing |
 | **Playtest** | Shorter, much faster pokes; hold → a rapid four-jab flurry |
 
 ### Commit 14 — Zone
