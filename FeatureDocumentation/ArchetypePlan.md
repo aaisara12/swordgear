@@ -78,7 +78,7 @@ The existing upgrade path already does nearly everything:
 | 02 | Light **Cadenza** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 03 | Earth: the shot pierces | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 04 | Earth **Gatling** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 05 | Earth **Buster** | ☐ | ☐ | ☐ |
+| 05 | Earth **Buster** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 06 | Fire: charge is base kit and calls meteors | ☐ | ☐ | ☐ |
 | 07 | Fire **Beams** | ☐ | ☐ | ☐ |
 | 08 | Fire **Cluster bombs** | ☐ | ☐ | ☐ |
@@ -155,6 +155,7 @@ Ice's tap thrust, Wind's reflecting tap.
 |---|---|
 | **Adds** | `arch_earth_buster.asset` |
 | **Effect** | Rock scale ×1.6, applied **after** the existing 1.6 cap (otherwise a full charge gains nothing). Enemies the rock's body passes through (the centre line) take ×2 direct damage. The burst is unchanged |
+| **Verified** | Gatling 52 / Buster 75 appearances in 300 Elite rolls, then 0 / 0 after taking Buster. The same 0.8s charge as commit 03: rock scale 1.328 (0.83 × 1.6) and each of three staged enemies took 33.6, double the plain rock's 16.8 |
 | **Playtest** | A huge rock: enemies it drives through take double; the burst behind them is the same |
 
 ---

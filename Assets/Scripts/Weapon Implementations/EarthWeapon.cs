@@ -88,6 +88,13 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private float gatlingRockScale = 0.45f;
     [SerializeField] private string gatlingLabel = "FIRING";
 
+    [Header("Archetype — Buster (Earth_Buster)")]
+    [Tooltip("Rock size multiplier, applied after maxRockScale so even a full charge grows.")]
+    [SerializeField] private float busterScaleMultiplier = 1.6f;
+    [Tooltip("Damage multiplier on everything the rock's body drives through — its centre line. The burst " +
+             "where it stops is unchanged.")]
+    [SerializeField] private float busterDirectDamageMultiplier = 2f;
+
     [Header("Combat")]
     [SerializeField] private float meleeCooldown = 0.5f;
     [Tooltip("How far the aim snaps onto an enemy. Far past the melee elements, because the rock " +
@@ -269,16 +276,24 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         float scale = Mathf.Min(rockScale + charge * rockScalePerSecond, maxRockScale);
         float blast = Mathf.Min(blastRadius + charge * blastRadiusPerSecond, maxBlastRadius);
 
+        bool buster = upgrades.Contains(UpgradeType.Earth_Buster);
+        if (buster)
+        {
+            scale *= busterScaleMultiplier;
+        }
+
         // Drop the root BEFORE firing, so nothing below can leave the player stuck.
         ResetCharge();
 
         // player.up is the facing PlayerController just synced from the weapon indicator — the same
         // source every other element aims by, so the shot goes where the pointer and the aim line say.
-        LaunchRock(player, player.up, damageMultiplier, scale, blast, pierce: true);
+        LaunchRock(player, player.up, damageMultiplier, scale, blast, pierce: true,
+            pierceDamageMultiplier: buster ? busterDirectDamageMultiplier : 1f);
         return meleeCooldown;
     }
 
-    private void LaunchRock(Transform player, Vector2 direction, float damageMultiplier, float scale, float blast, bool pierce)
+    private void LaunchRock(Transform player, Vector2 direction, float damageMultiplier, float scale, float blast,
+        bool pierce, float pierceDamageMultiplier = 1f)
     {
         if (rockPrefab == null)
         {
@@ -311,7 +326,7 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         // grows with the hold, so a long charge lands both a harder line and a wider impact.
         if (pierce)
         {
-            rock.EnablePierce();
+            rock.EnablePierce(pierceDamageMultiplier);
         }
 
         rock.EnableExplosion(blast);
