@@ -29,6 +29,8 @@ public enum UpgradeType
     Earth_Buster,                 // a much bigger rock that hits twice as hard on everything it drives through
     Fire_Beams,                   // tap fires a ray instead of fireballs; the charge fires one big ray instead of meteors
     Fire_Cluster,                 // fireballs split into homing sparks; every meteor is chased by smaller blasts
+    Dark_Horde,                   // shades' kills raise more shades, up to a bigger cap
+    Dark_Abomination,             // executions raise and feed one big brute with a void ray instead of shades
 }
 
 /// <summary>

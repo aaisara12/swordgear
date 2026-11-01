@@ -56,6 +56,10 @@ public class DarkMinion : MonoBehaviour
     private EnemyController? target;
     private Rigidbody2D? body;
 
+    // Set only with Dark's Horde archetype: the shade's blows then go through the weapon, so its kills
+    // raise shades of their own.
+    private DarkWeapon? owner;
+
     // Every raised shade (the brute too), so each can keep its distance from the rest.
     private static readonly List<DarkMinion> Raised = new List<DarkMinion>();
     private float bodyRadius = 0.5f;
@@ -88,8 +92,10 @@ public class DarkMinion : MonoBehaviour
     }
 
     /// <summary>Raises the shade at full health, wearing the dead enemy's look and size.</summary>
-    public void Raise(Sprite? corpseSprite, Vector3 corpseScale, float attackDamage)
+    /// <param name="executor">The weapon to strike through, so this shade's kills raise more (Horde); null otherwise.</param>
+    public void Raise(Sprite? corpseSprite, Vector3 corpseScale, float attackDamage, DarkWeapon? executor = null)
     {
+        owner = executor;
         damage = attackDamage;
         health = 1f;
         nextAttackTime = 0f;
@@ -238,6 +244,12 @@ public class DarkMinion : MonoBehaviour
 
         // feedsCombo:false, matching how DoT ticks are treated: the shade acts on its own, so its kills
         // must not keep the player's combo alive or charge their ultimate while they do nothing.
+        if (owner != null)
+        {
+            owner.Execute(enemy, damage, AttackKind.MeleeStrike, feedsCombo: false);
+            return;
+        }
+
         enemy.TakeDamage(
             GameManager.Instance.CalculateDamage(enemy.element, Element.Dark, damage),
             new MoveType(Element.Dark, AttackKind.MeleeStrike),

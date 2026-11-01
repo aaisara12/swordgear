@@ -63,6 +63,10 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
              "good Dark run buries the arena and the player stops having to fight at all.")]
     [SerializeField] private int maxLiveMinions = 4;
 
+    [Header("Archetype — Horde (Dark_Horde)")]
+    [Tooltip("The shade ceiling with Horde, whose shades raise shades of their own.")]
+    [SerializeField] private int hordeMaxLiveMinions = 6;
+
     [Header("Aim")]
     [Tooltip("A shade past Physical's 5: the scythe's arc reaches further than a sword swing, but Dark " +
              "is still a melee element that has to close the distance.")]
@@ -336,7 +340,11 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             return;
         }
 
-        if (maxLiveMinions <= 0)
+        // Read live rather than handed down: a shade's kill raises through here with no upgrade set in hand.
+        bool horde = ElementManager.Instance != null && ElementManager.Instance.HasUpgrade(UpgradeType.Dark_Horde);
+
+        int cap = horde ? hordeMaxLiveMinions : maxLiveMinions;
+        if (cap <= 0)
         {
             return;
         }
@@ -344,7 +352,7 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         // Every execution visibly raises a shade: at the cap the oldest makes way. Shades fade as they
         // drain, so the oldest is also the faintest, the one the player misses least.
         liveMinions.RemoveAll(m => m == null);
-        while (liveMinions.Count >= maxLiveMinions)
+        while (liveMinions.Count >= cap)
         {
             Destroy(liveMinions[0].gameObject);
             liveMinions.RemoveAt(0);
@@ -358,7 +366,8 @@ public class DarkWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             return;
         }
 
-        minion.Raise(corpseSprite, corpseScale, GameManager.Instance.GetEffectiveBaseDamage() * minionDamageMultiplier);
+        minion.Raise(corpseSprite, corpseScale, GameManager.Instance.GetEffectiveBaseDamage() * minionDamageMultiplier,
+            horde ? this : null);
         liveMinions.Add(minion);
     }
 

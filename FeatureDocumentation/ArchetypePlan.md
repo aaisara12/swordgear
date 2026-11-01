@@ -83,7 +83,7 @@ The existing upgrade path already does nearly everything:
 | 07 | Fire **Beams** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 08 | Fire **Cluster bombs** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 09 | Dark: every Dark melee kill raises a shade | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 10 | Dark **Horde** | ☐ | ☐ | ☐ |
+| 10 | Dark **Horde** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 11 | Dark **Abomination** | ☐ | ☐ | ☐ |
 | 12 | Ice: charge — spear rush | ☐ | ☐ | ☐ |
 | 13 | Ice **Combo** | ☐ | ☐ | ☐ |
@@ -213,6 +213,7 @@ Ice's tap thrust, Wind's reflecting tap.
 |---|---|
 | **Adds** | `UpgradeType.Dark_Horde`, `Dark_Abomination`; `arch_dark_horde.asset` |
 | **Effect** | Shade kills raise new shades: a shade gets an owner reference only when Horde is owned and hits through `Execute` (still `feedsCombo: false`). Separate cap `hordeMaxLiveMinions` = 6 |
+| **Verified** | With Horde granted through the blob: a tap killed a 1-HP enemy and raised a shade carrying the weapon reference; two 1-HP enemies placed on that shade died to it and rose too — 1 → 3 shades, all striking through `Execute` |
 | **Playtest** | Your shades' kills raise more shades, up to 6 |
 
 ### Commit 11 — Abomination
