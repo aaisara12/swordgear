@@ -79,6 +79,22 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [Tooltip("× base damage, by charge tier.")]
     [SerializeField] private float[] chargeBeamDamageMultipliers = { 1.5f, 2.5f, 3.5f };
 
+    [Header("Archetype — Cluster bombs (Fire_Cluster)")]
+    [Tooltip("Sparks each fireball splits into where it lands. Sparks never split again.")]
+    [SerializeField] private int clusterSparks = 3;
+    [Tooltip("Spark size as a fraction of a fireball.")]
+    [SerializeField] private float clusterSparkScale = 0.6f;
+    [SerializeField] private float clusterSparkDamageMultiplier = 0.25f;
+    [Tooltip("How far out from the impact sparks start, so they clear the enemy that was just hit.")]
+    [SerializeField] private float clusterSparkOffset = 0.9f;
+    [Tooltip("Smaller blasts that chase each meteor, in a ring round where it landed.")]
+    [SerializeField] private int clusterBlasts = 3;
+    [SerializeField] private float clusterBlastDelay = 0.25f;
+    [SerializeField] private float clusterBlastRingRadius = 1.4f;
+    [SerializeField] private float clusterBlastRadius = 1f;
+    [SerializeField] private float clusterBlastDamageMultiplier = 0.5f;
+    [SerializeField] private float clusterBlastVisualScale = 0.6f;
+
     [Header("Aim")]
     [Tooltip("How far the aim snaps onto an enemy. Fireballs home and their own seek radius is 9, so the pointer must not stop short of where the projectile will hunt.")]
     [SerializeField] private float autoAimRadius = 10f;
@@ -91,6 +107,14 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
     bool isCharging = false;
     float chargeDuration = 0f;
+
+    // Cached so a Cluster burst doesn't allocate a delegate per fireball.
+    System.Action<Vector2> splitIntoSparks;
+
+    private void Awake()
+    {
+        splitIntoSparks = SplitIntoSparks;
+    }
 
     public bool IsCharging => isCharging;
 
@@ -179,7 +203,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         }
         else
         {
-            StartCoroutine(FireballBurst(player));
+            StartCoroutine(FireballBurst(player, upgrades.Contains(UpgradeType.Fire_Cluster)));
         }
 
         return meleeCooldown;
@@ -230,16 +254,16 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             ? (Vector2)nearest.transform.position
             : (Vector2)player.position + (Vector2)player.up * meteorFallbackDistance;
 
-        StartCoroutine(MeteorShower(target, count, upgrades.Contains(UpgradeType.Fire_RangedBurn)));
+        StartCoroutine(MeteorShower(target, count, upgrades.Contains(UpgradeType.Fire_RangedBurn), upgrades.Contains(UpgradeType.Fire_Cluster)));
     }
 
-    private IEnumerator MeteorShower(Vector2 target, int count, bool burn)
+    private IEnumerator MeteorShower(Vector2 target, int count, bool burn, bool cluster)
     {
         for (int i = 0; i < count; i++)
         {
             // The first lands dead on the target; the rest scatter round it.
             Vector2 landing = i == 0 ? target : target + Random.insideUnitCircle * meteorScatterRadius;
-            StartCoroutine(Meteor(landing, burn));
+            StartCoroutine(Meteor(landing, burn, cluster));
 
             if (i < count - 1)
             {
@@ -248,7 +272,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         }
     }
 
-    private IEnumerator Meteor(Vector2 landing, bool burn)
+    private IEnumerator Meteor(Vector2 landing, bool burn, bool cluster)
     {
         if (meteorPrefab != null)
         {
@@ -259,6 +283,21 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         yield return new WaitForSeconds(meteorFallTime);
 
         Blast(landing, meteorRadius, meteorDamageMultiplier, burn, 1f);
+
+        if (!cluster || clusterBlasts <= 0)
+        {
+            yield break;
+        }
+
+        // Cluster: a ring of smaller blasts chases the meteor, starting at a random angle so a shower's
+        // rings don't all line up.
+        yield return new WaitForSeconds(clusterBlastDelay);
+        float start = Random.value * 360f;
+        for (int i = 0; i < clusterBlasts; i++)
+        {
+            Vector2 offset = Quaternion.Euler(0f, 0f, start + i * 360f / clusterBlasts) * Vector2.up * clusterBlastRingRadius;
+            Blast(landing + offset, clusterBlastRadius, clusterBlastDamageMultiplier, burn, clusterBlastVisualScale);
+        }
     }
 
     /// <summary>Damages every enemy around <paramref name="point"/> and plays the impact there.</summary>
@@ -301,7 +340,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// The spellblade's real payload: a short burst of homing fireballs fanned around the player's facing.
     /// Direction is snapshotted per-shot so the burst tracks the player if they turn mid-burst.
     /// </summary>
-    private IEnumerator FireballBurst(Transform player)
+    private IEnumerator FireballBurst(Transform player, bool cluster)
     {
         if (fireballPrefab == null || fireballsPerBurst <= 0)
         {
@@ -319,7 +358,9 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             }
 
             float angle = fireballsPerBurst > 1 ? startAngle + step * i : 0f;
-            LaunchFireball(player, angle);
+            Vector2 direction = Quaternion.Euler(0f, 0f, angle) * player.up;
+            LaunchFireball(player.position + (Vector3)(direction.normalized * fireballSpawnOffset), direction,
+                fireballDamageMultiplier, 1f, cluster ? splitIntoSparks : null);
 
             if (fireballInterval > 0f)
             {
@@ -328,11 +369,8 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         }
     }
 
-    private void LaunchFireball(Transform player, float angleDegrees)
+    private void LaunchFireball(Vector3 spawnPos, Vector2 direction, float damageMultiplier, float scale, System.Action<Vector2> onImpact)
     {
-        Vector2 direction = Quaternion.Euler(0f, 0f, angleDegrees) * player.up;
-        Vector3 spawnPos = player.position + (Vector3)(direction.normalized * fireballSpawnOffset);
-
         GameObject obj = PrefabPool.Instance!.Spawn(fireballPrefab, spawnPos, Quaternion.identity);
         PlayerProjectile projectile = obj.GetComponent<PlayerProjectile>();
         if (projectile == null)
@@ -341,9 +379,29 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             return;
         }
 
-        float damage = GameManager.Instance.GetEffectiveBaseDamage() * fireballDamageMultiplier;
+        // Set every time: the pool hands sparks and fireballs out of the same stock.
+        obj.transform.localScale = fireballPrefab.transform.localScale * scale;
+
+        float damage = GameManager.Instance.GetEffectiveBaseDamage() * damageMultiplier;
         projectile.Launch(Element.Fire, damage, direction, fireballSpeed);
         projectile.EnableHoming(fireballHomingTurnRate);
+        projectile.SetOnImpact(onImpact);
+    }
+
+    /// <summary>Cluster: a fireball's impact bursts into small homing sparks, fanned evenly outward.</summary>
+    private void SplitIntoSparks(Vector2 point)
+    {
+        if (fireballPrefab == null || GameManager.Instance == null)
+        {
+            return;
+        }
+
+        float start = Random.value * 360f;
+        for (int i = 0; i < clusterSparks; i++)
+        {
+            Vector2 direction = Quaternion.Euler(0f, 0f, start + i * 360f / clusterSparks) * Vector2.up;
+            LaunchFireball(point + direction * clusterSparkOffset, direction, clusterSparkDamageMultiplier, clusterSparkScale, null);
+        }
     }
 
     private void ResetCharge()

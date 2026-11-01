@@ -1,7 +1,9 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 /// <summary>
 /// Pooled player-owned projectile. Shared by Fire's homing fireball bursts, Wind's reflected darts and
@@ -56,6 +58,8 @@ public class PlayerProjectile : MonoBehaviour, IPoolReset
     private readonly HashSet<EnemyController> blastHits = new HashSet<EnemyController>();
     private static int _arenaLayer = -1;
 
+    private Action<Vector2>? onImpact;
+
     private bool pierces;
     private float pierceDamageMultiplier = 1f;
     private float pierceExpiresAt;
@@ -77,6 +81,7 @@ public class PlayerProjectile : MonoBehaviour, IPoolReset
         pierces = false;
         pierceDamageMultiplier = 1f;
         pierceHits.Clear();
+        onImpact = null;
         trail?.Clear();
     }
 
@@ -174,6 +179,15 @@ public class PlayerProjectile : MonoBehaviour, IPoolReset
         // Burst where it ends rather than vanishing: the pool's release becomes a backstop behind our own timer.
         pierceExpiresAt = Time.time + lifetime;
         GetComponent<PooledInstance>()?.ReleaseAfter(lifetime + 0.5f);
+    }
+
+    /// <summary>
+    /// Called with the impact point when this shot ends on an enemy or a wall — e.g. Fire's Cluster
+    /// splitting a fireball into sparks. Cleared on every spawn, so a pooled shot never inherits one.
+    /// </summary>
+    public void SetOnImpact(Action<Vector2>? callback)
+    {
+        onImpact = callback;
     }
 
     public void EnableHoming(float turnRate)
@@ -323,7 +337,13 @@ public class PlayerProjectile : MonoBehaviour, IPoolReset
 
         SpawnHitEffect();
 
+        // Taken before the release, and invoked after it: the callback may spawn shots from this same pool
+        // and be handed this very instance back.
+        Action<Vector2>? impact = onImpact;
+        Vector2 point = transform.position;
+        onImpact = null;
         PrefabPool.Instance?.Release(gameObject);
+        impact?.Invoke(point);
     }
 
     /// <summary>Plays the impact effect, sized to the blast it represents.</summary>

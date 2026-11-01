@@ -81,7 +81,7 @@ The existing upgrade path already does nearly everything:
 | 05 | Earth **Buster** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 06 | Fire: charge is base kit and calls meteors | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 07 | Fire **Beams** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 08 | Fire **Cluster bombs** | ☐ | ☐ | ☐ |
+| 08 | Fire **Cluster bombs** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 09 | Dark: every Dark melee kill raises a shade | ☐ | ☐ | ☐ |
 | 10 | Dark **Horde** | ☐ | ☐ | ☐ |
 | 11 | Dark **Abomination** | ☐ | ☐ | ☐ |
@@ -191,6 +191,7 @@ Ice's tap thrust, Wind's reflecting tap.
 |---|---|
 | **Adds** | `arch_fire_cluster.asset`; `PlayerProjectile.SetOnImpact(Action<Vector2>?)`, cleared in `OnSpawned` and never set on the minis |
 | **Effect** | Each fireball's impact splits into 3 mini homing fireballs (scale 0.6, 0.25×). Each meteor is followed 0.25s later by 3 smaller blasts in a ring of radius 1.4 (0.5× each), spawned in the same meteor coroutine |
+| **Verified** | Three Physical enemies staged round a target: one tap dealt 62.4 total against a plain burst's 26.4 — the extra 36 is all nine sparks landing (8 × 0.25 × 2 each), split across the target and a neighbour. A one-meteor charge played four impacts at once: the meteor and its three-blast ring |
 | **Playtest** | Fireballs burst into homing sparks; every meteor is chased by a ring of small blasts |
 
 ---
