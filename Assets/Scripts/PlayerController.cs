@@ -236,6 +236,10 @@ public class PlayerController : PlayerGameplayPawn
         if (aim.sqrMagnitude > 0.001f)
         {
             aimIndicator?.SetAim(aim, PlayerAimIndicator.AimMode.Ranged);
+
+            // Face the aim while rooted too, not only at release, so a weapon that fires mid-hold (Earth's
+            // Gatling) reads the live aim from player.up like every other attack.
+            transform.up = aim;
         }
     }
 

@@ -77,7 +77,7 @@ The existing upgrade path already does nearly everything:
 | 01 | Archetype lock + Light **Jackpot** (Grand Chord leaves the base kit) | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 02 | Light **Cadenza** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 03 | Earth: the shot pierces | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 04 | Earth **Gatling** | ☐ | ☐ | ☐ |
+| 04 | Earth **Gatling** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 05 | Earth **Buster** | ☐ | ☐ | ☐ |
 | 06 | Fire: charge is base kit and calls meteors | ☐ | ☐ | ☐ |
 | 07 | Fire **Beams** | ☐ | ☐ | ☐ |
@@ -146,6 +146,7 @@ Ice's tap thrust, Wind's reflecting tap.
 | **Adds** | `UpgradeType.Earth_Gatling`, `Earth_Buster`; `arch_earth_gatling.asset` |
 | **Changes** | `PlayerController.UpdateAimLock` also sets `transform.up = aim` while rooted (one line), so a weapon can read live aim mid-hold |
 | **Effect** | After the 0.5s build, `Update` fires small rocks (0.35×, scale 0.45, no pierce or burst) on an interval easing from 0.30s to 0.08s over 2s of firing, scaled by `MeleeAugmentUtility.ScaleCooldown`. Release ends the volley without a big shot. Phase label "FIRING". Gatling beats Buster if both |
+| **Verified** | A real 2.6s hold on one staged enemy: first hit at 0.60s (0.5s build + flight), 11 rocks of exactly 2.8 (base 8 × 0.35) before release, phase label "FIRING", root lifted on release. Screenshot shows the stream along the aim line |
 | **Playtest** | Hold Earth → the turret builds, then spits rocks faster and faster wherever the left stick aims |
 
 ### Commit 05 — Buster

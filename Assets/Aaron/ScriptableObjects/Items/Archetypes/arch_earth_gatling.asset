@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad96bfb082fdbe542acbdf5d05406fd3, type: 3}
+  m_Name: arch_earth_gatling
+  m_EditorClassIdentifier: Main::Shop.ArchetypeStoreItem
+  id: elem-upgrade-Earth_Gatling
+  displayName: Gatling
+  description: Archetype. Once built, your turret fires a stream of small rocks that
+    speeds up the longer you hold, instead of one charged shot. Locks out Buster.
+  cost: 100
+  icon: {fileID: -2413806693520163455, guid: a86470a33a6bf42c4b3595704624658b, type: 3}
+  qualityTier: 3
+  elementUpgrade: 14
+  sibling: 15

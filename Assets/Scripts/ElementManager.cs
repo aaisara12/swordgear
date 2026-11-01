@@ -25,6 +25,8 @@ public enum UpgradeType
     // Archetypes: two per element, mutually exclusive (ArchetypeStoreItem). See FeatureDocumentation/ArchetypePlan.md.
     Light_Jackpot,                // the Grand Chord can fire — it is not in Light's base kit
     Light_Cadenza,                // tunes cycle in a fixed order; the charge repeats the last one
+    Earth_Gatling,                // the built turret fires a stream of small rocks that speeds up while held
+    Earth_Buster,                 // a much bigger rock that hits twice as hard on everything it drives through
 }
 
 /// <summary>

@@ -78,6 +78,16 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
              "very long hold is a harder hit rather than an ever-wider one.")]
     [SerializeField] private float maxBlastRadius = 4f;
 
+    [Header("Archetype — Gatling (Earth_Gatling)")]
+    [Tooltip("Once built, the turret fires small rocks for as long as it's held instead of charging one shot.")]
+    [SerializeField] private float gatlingStartInterval = 0.3f;
+    [Tooltip("The fastest the stream gets, reached after gatlingRampSeconds of firing.")]
+    [SerializeField] private float gatlingEndInterval = 0.08f;
+    [SerializeField] private float gatlingRampSeconds = 2f;
+    [SerializeField] private float gatlingDamageMultiplier = 0.35f;
+    [SerializeField] private float gatlingRockScale = 0.45f;
+    [SerializeField] private string gatlingLabel = "FIRING";
+
     [Header("Combat")]
     [SerializeField] private float meleeCooldown = 0.5f;
     [Tooltip("How far the aim snaps onto an enemy. Far past the melee elements, because the rock " +
@@ -92,6 +102,11 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
     private bool isCharging;
     private float holdDuration;
+
+    // Gatling fires from Update, so it keeps what OnCharge was handed. Ownership is read once per hold.
+    private bool gatling;
+    private Transform gatlingPlayer;
+    private float nextGatlingShotAt;
 
     /// <summary>Phase 1: the ballista is still being built, and releasing now fires nothing.</summary>
     public bool IsConstructing => isCharging && holdDuration < constructionTime;
@@ -123,6 +138,7 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     public string ChargePhaseLabel =>
         !isCharging ? string.Empty
         : IsConstructing ? buildingLabel
+        : gatling ? gatlingLabel
         : chargingLabel;
 
     // ---- IAimLockProvider ----
@@ -155,6 +171,9 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         isCharging = true;
         holdDuration = 0f;
+        gatling = upgrades.Contains(UpgradeType.Earth_Gatling);
+        gatlingPlayer = player;
+        nextGatlingShotAt = 0f;
     }
 
     /// <summary>Clears the root whenever the imbue ends, in case something skipped the cancel path.</summary>
@@ -170,13 +189,38 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         if (isCharging)
         {
             holdDuration += Time.deltaTime;
+
+            if (gatling && !IsConstructing)
+            {
+                FireGatling();
+            }
         }
+    }
+
+    /// <summary>
+    /// Gatling: a small rock each interval, the interval easing from start to end over the ramp. Scaled by
+    /// attack speed here, because only the cooldown <c>OnTap</c> returns is scaled for us.
+    /// </summary>
+    private void FireGatling()
+    {
+        if (gatlingPlayer == null || Time.time < nextGatlingShotAt)
+        {
+            return;
+        }
+
+        float firing = ChargeDuration;
+        float interval = Mathf.Lerp(gatlingStartInterval, gatlingEndInterval, gatlingRampSeconds > 0f ? firing / gatlingRampSeconds : 1f);
+        nextGatlingShotAt = Time.time + MeleeAugmentUtility.ScaleCooldown(interval);
+
+        LaunchRock(gatlingPlayer, gatlingPlayer.up, gatlingDamageMultiplier, gatlingRockScale, blast: 0f, pierce: false);
     }
 
     private void ResetCharge()
     {
         isCharging = false;
         holdDuration = 0f;
+        gatling = false;
+        gatlingPlayer = null;
     }
 
     /// <summary>
@@ -213,6 +257,13 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             return 0f;
         }
 
+        // Gatling already spent the hold firing; letting go just stops the stream.
+        if (gatling)
+        {
+            ResetCharge();
+            return meleeCooldown;
+        }
+
         float charge = ChargeDuration;
         float damageMultiplier = rockDamageMultiplier + charge * chargeDamagePerSecond;
         float scale = Mathf.Min(rockScale + charge * rockScalePerSecond, maxRockScale);
@@ -223,11 +274,11 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         // player.up is the facing PlayerController just synced from the weapon indicator — the same
         // source every other element aims by, so the shot goes where the pointer and the aim line say.
-        LaunchRock(player, player.up, damageMultiplier, scale, blast);
+        LaunchRock(player, player.up, damageMultiplier, scale, blast, pierce: true);
         return meleeCooldown;
     }
 
-    private void LaunchRock(Transform player, Vector2 direction, float damageMultiplier, float scale, float blast)
+    private void LaunchRock(Transform player, Vector2 direction, float damageMultiplier, float scale, float blast, bool pierce)
     {
         if (rockPrefab == null)
         {
@@ -258,7 +309,11 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         // Every enemy in the line takes the full hit, then the rock bursts where it stops. The burst still
         // grows with the hold, so a long charge lands both a harder line and a wider impact.
-        rock.EnablePierce();
+        if (pierce)
+        {
+            rock.EnablePierce();
+        }
+
         rock.EnableExplosion(blast);
         AudioSystem.Play(AudioSystem.Sound.Slash_Basic);
     }
