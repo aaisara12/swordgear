@@ -133,7 +133,7 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     public bool IsMaxCharge =>
         isCharging && maxChargeTime > 0f && ChargeDuration >= maxChargeTime;
 
-    // No upgrade gate, unlike Fire's Fire_ChargeMelee: rooting to aim IS Earth's identity, not a purchase.
+    // No upgrade gate: rooting to aim IS Earth's identity, not a purchase.
     public bool CanShowChargeIndicator(HashSet<UpgradeType> upgrades, PlayerController player) =>
         player.IsMeleeReady;
 

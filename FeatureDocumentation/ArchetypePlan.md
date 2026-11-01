@@ -79,7 +79,7 @@ The existing upgrade path already does nearly everything:
 | 03 | Earth: the shot pierces | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 04 | Earth **Gatling** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 05 | Earth **Buster** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 06 | Fire: charge is base kit and calls meteors | ☐ | ☐ | ☐ |
+| 06 | Fire: charge is base kit and calls meteors | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 07 | Fire **Beams** | ☐ | ☐ | ☐ |
 | 08 | Fire **Cluster bombs** | ☐ | ☐ | ☐ |
 | 09 | Dark: every Dark melee kill raises a shade | ☐ | ☐ | ☐ |
@@ -169,9 +169,11 @@ Ice's tap thrust, Wind's reflecting tap.
 | **Changes** | Charge no longer needs `Fire_ChargeMelee` (`OnCharge` and `CanShowChargeIndicator` gates removed). `OnTap` gets an explicit `isCharging` release branch |
 | **Effect** | Release calls **1 / 3 / 5 meteors** by tier, onto the nearest enemy in auto-aim range (`ActiveEnemyRegistry`), else 6 ahead, scattered within 2.5, 0.12s apart. No fireballs and no strong slash on release |
 | **Damage** | Each impact deals damage directly (`MeleeAugmentUtility.DamageEnemiesInRadius`, ranged multiplier, Burn if Sear is owned), not through a hitbox, so switching element mid-fall still lands Fire damage |
-| **Adds** | `FireMeteor.prefab` (script-free: shadow ring + falling meteor, fall clip; the weapon waits a serialized `meteorFallTime` that matches the clip) and a hitbox-free impact variant of the eruption effect |
+| **Adds** | `FireMeteor.prefab` (script-free: a target circle on the ground that fills until the meteor lands; the weapon waits a serialized `meteorFallTime` that matches the clip) and a hitbox-free impact variant of the eruption effect |
 | **Retires** | `up_fire_1.asset` (Fire_ChargeMelee) is deleted from the catalog; the enum value stays, marked retired. The dead cascade / strong-slash code and fields go (`strongCollider`, `strongEffectObject`, `chargeAnimNames`, `applyBurn`, cascade knobs, charge-tier melee scaling) |
-| **Playtest** | Hold Fire (no augment needed) → release → 1–5 meteors drop onto the nearest enemy behind a shadow warning |
+| **Built** | `Assets/Visuals/Prefabs/Fire/FireMeteor.prefab` — a target circle the size of the blast (3.2 across = 2 × `meteorRadius`): faint orange zone, ink-rimmed orange ring that pops in, and a fill that grows to the rim over 0.45s as the meteor lands (`Animations/FireMeteor/FireMeteor_Telegraph` clip, 0.5s). Replaced a falling-comet draft after the 2026-11-15 playtest. `FireMeteorImpact.prefab` is a variant of FireEruptionBomb with the hitbox and collider removed |
+| **Verified** | No augments, full hold on one staged enemy: 5 meteors fell (screenshot), the target took 192 = 4 meteors × 48 (8 base × 2 ranged × 1.5, doubled by element) — the fifth scattered outside 1.6. A plain tap still fires the 3-fireball burst (26.4). EditMode 105/105 |
+| **Playtest** | Hold Fire (no augment needed) → release → 1–5 target circles appear round the nearest enemy, fill up, and explode |
 
 ### Commit 07 — Beams
 

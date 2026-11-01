@@ -12,7 +12,7 @@ public enum UpgradeType
     Nonelemental_DemoUpgrade,
     Ice_EmpowerMelee,
     Ice_RangedChill,
-    Fire_ChargeMelee,
+    Fire_ChargeMelee,             // retired: Fire's charge (meteors) is base kit now. Kept so later values keep their index
     Fire_RangedBurn,
     Lightning_DashStrike,
     Lightning_ApplyStatic,

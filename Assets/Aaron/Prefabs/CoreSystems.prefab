@@ -246,18 +246,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   weaponCollider: {fileID: 8508157194047922119, guid: 8b409f372dafb6f40815cb3bf0e759d3, type: 3}
-  strongCollider: {fileID: 9191782737052001940, guid: b95baa95a65a7b14399e8ab99026ceee, type: 3}
   swingDuration: 0.4
   distanceFromPlayer: 0.5
-  spinSpeed: 800
   maxChargeTime: 1
   meleeCooldown: 0.35
-  chargeAnimNames:
-  - FireWeakSwipe
-  - FireMediumSwipe
-  - FireStrongSwipe
   weakEffectObject: {fileID: 4924145055515192846, guid: 3e31b181a52490041b62a9c198263531, type: 3}
-  strongEffectObject: {fileID: 3295937853743057273, guid: c35302333a29d214782dce3eb8004a92, type: 3}
   meleeDamageMultiplier: 0.35
   fireballPrefab: {fileID: 6782047527808389717, guid: 5ac91ee3efea5b247a514c74298694f0, type: 3}
   fireballsPerBurst: 3
@@ -267,18 +260,23 @@ MonoBehaviour:
   fireballSpawnOffset: 0.6
   fireballDamageMultiplier: 0.55
   fireballHomingTurnRate: 240
+  meteorPrefab: {fileID: 7337356701039086260, guid: 7271acd3ae0b9794f99dc6dde9c8128a, type: 3}
+  meteorImpactPrefab: {fileID: 7912840741345096236, guid: 7d9a2771dffb6494f9069084e1b39f4a, type: 3}
+  meteorsPerTier: 010000000300000005000000
+  meteorFallTime: 0.45
+  meteorLifetime: 0.5
+  meteorInterval: 0.12
+  meteorScatterRadius: 2.5
+  meteorFallbackDistance: 6
+  meteorRadius: 1.6
+  meteorDamageMultiplier: 1.5
+  meteorBurnTicks: 3
+  chargeCooldown: 0.6
   autoAimRadius: 10
   cleaveEffectObject: {fileID: 1768101877311086085, guid: 4c4245b12e70af749b34b50ca8dc1c85, type: 3}
   cleaveRadius: 5
   cleaveDuration: 0.6
   cleaveBurnDuration: 3
-  bombObject: {fileID: 6440557294651380317, guid: 0a4e93c3511ef9d44bf6b8677bea28db, type: 3}
-  waves: 5
-  bombsPerWave: 5
-  fanAngle: 60
-  startDistance: 1.5
-  waveDistanceStep: 1.8
-  waveDelay: 0.25
 --- !u!1 &2111316169992709984
 GameObject:
   m_ObjectHideFlags: 0
@@ -571,6 +569,14 @@ MonoBehaviour:
   blastRadius: 1.5
   blastRadiusPerSecond: 0.7
   maxBlastRadius: 4
+  gatlingStartInterval: 0.3
+  gatlingEndInterval: 0.08
+  gatlingRampSeconds: 2
+  gatlingDamageMultiplier: 0.35
+  gatlingRockScale: 0.45
+  gatlingLabel: FIRING
+  busterScaleMultiplier: 1.6
+  busterDirectDamageMultiplier: 2
   meleeCooldown: 0.5
   autoAimRadius: 15
   cleaveEffectObject: {fileID: 0}

@@ -4,20 +4,22 @@ using UnityEngine;
 
 /// <summary>
 /// Fire is the gun of the set — a spellblade. Every strike is a deliberately weak melee sweep that also
-/// launches a burst of homing fireballs, so the damage lives in the projectiles, not the blade.
+/// launches a burst of homing fireballs, so the damage lives in the projectiles, not the blade. The
+/// charge calls meteors down onto the nearest enemy: one, three or five by how long it was held.
 /// </summary>
+/// <remarks>
+/// The charge is base kit, no upgrade needed (it used to sit behind <c>Fire_ChargeMelee</c>, now retired).
+/// Meteors deal their damage directly when they land rather than through a hitbox, so switching element
+/// while one is still falling can't hand its hit to whichever weapon is active by then.
+/// </remarks>
 public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 {
     [SerializeField] private GameObject weaponCollider;
-    [SerializeField] private GameObject strongCollider;
     [SerializeField] private float swingDuration = 0.5f;
     [SerializeField] private float distanceFromPlayer = 0.5f;
-    [SerializeField] float spinSpeed = 50f;
     [SerializeField] private float maxChargeTime = 1f;
     [SerializeField] private float meleeCooldown = 0.3f;
-    [SerializeField] private string[] chargeAnimNames;
     [SerializeField] private GameObject weakEffectObject;
-    [SerializeField] private GameObject strongEffectObject;
 
     [Header("Spellblade Burst")]
     [Tooltip("Scales the melee sweep's damage. Fire's blade is a delivery system, not the damage source.")]
@@ -34,6 +36,29 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [Tooltip("Degrees per second the fireball can turn toward its target. Lower = wider, lazier arcs.")]
     [SerializeField] private float fireballHomingTurnRate = 240f;
 
+    [Header("Charge — Meteors")]
+    [Tooltip("The landing marker: a target circle sized to meteorRadius that fills up until the meteor hits, " +
+             "authored in its own clip. No script.")]
+    [SerializeField] private GameObject meteorPrefab;
+    [Tooltip("The burst where a meteor lands. Visual only — the damage is dealt here, in code.")]
+    [SerializeField] private GameObject meteorImpactPrefab;
+    [Tooltip("Meteors called by a release, by charge tier: under half a charge, at least half, full.")]
+    [SerializeField] private int[] meteorsPerTier = { 1, 3, 5 };
+    [Tooltip("Seconds from the target circle appearing to the meteor landing. Match the circle's fill in its clip.")]
+    [SerializeField] private float meteorFallTime = 0.45f;
+    [Tooltip("Seconds before the target circle returns to the pool. Match its clip length.")]
+    [SerializeField] private float meteorLifetime = 0.5f;
+    [SerializeField] private float meteorInterval = 0.12f;
+    [Tooltip("How far the extra meteors scatter around the target.")]
+    [SerializeField] private float meteorScatterRadius = 2.5f;
+    [Tooltip("Where meteors land with no enemy in auto-aim range: this far ahead of the player.")]
+    [SerializeField] private float meteorFallbackDistance = 6f;
+    [SerializeField] private float meteorRadius = 1.6f;
+    [Tooltip("× base damage × the ranged multiplier, to every enemy within meteorRadius of the landing.")]
+    [SerializeField] private float meteorDamageMultiplier = 1.5f;
+    [SerializeField] private int meteorBurnTicks = 3;
+    [SerializeField] private float chargeCooldown = 0.6f;
+
     [Header("Aim")]
     [Tooltip("How far the aim snaps onto an enemy. Fireballs home and their own seek radius is 9, so the pointer must not stop short of where the projectile will hunt.")]
     [SerializeField] private float autoAimRadius = 10f;
@@ -44,10 +69,8 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private float cleaveDuration = 0.4f;
     [SerializeField] private int cleaveBurnDuration = 3;
 
-    bool applyBurn = false;
     bool isCharging = false;
     float chargeDuration = 0f;
-    int chargeTier = 0;
 
     public bool IsCharging => isCharging;
 
@@ -57,8 +80,9 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     public bool IsMaxCharge =>
         isCharging && maxChargeTime > 0f && chargeDuration >= maxChargeTime;
 
+    // No upgrade gate: the meteors are Fire's baseline charge.
     public bool CanShowChargeIndicator(HashSet<UpgradeType> upgrades, PlayerController player) =>
-        player.IsMeleeReady && upgrades.Contains(UpgradeType.Fire_ChargeMelee);
+        player.IsMeleeReady;
 
     public void OnCharge(Transform player, HashSet<UpgradeType> upgrades, bool cancel = false)
     {
@@ -68,143 +92,143 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             return;
         }
 
-        if (upgrades.Contains(UpgradeType.Fire_ChargeMelee))
-        {
-            isCharging = true;
-            chargeDuration = 0;
-        }
+        isCharging = true;
+        chargeDuration = 0;
     }
 
     private IEnumerator Swing(Transform player)
     {
-        chargeTier = (int)(chargeDuration / maxChargeTime * (chargeAnimNames.Length - 1));
-        if (chargeTier == chargeAnimNames.Length - 1)  // Max tier charge
-        {
-            applyBurn = true;
-        }
-
         float reach = MeleeAugmentUtility.ScaleDistance(distanceFromPlayer);
         float duration = MeleeAugmentUtility.ScaleSwingDuration(swingDuration);
         Vector3 spawnPos = player.position + player.up * reach;
 
-        GameObject weaponHitbox;
-        if (chargeTier == chargeAnimNames.Length - 1)
-        {
-            weaponHitbox = PrefabPool.Instance!.Spawn(strongCollider, spawnPos, Quaternion.identity);
-            SpawnBombCascade(player);
-        }
-        else
-            weaponHitbox = PrefabPool.Instance!.Spawn(weaponCollider, spawnPos, Quaternion.identity);
+        GameObject weaponHitbox = PrefabPool.Instance!.Spawn(weaponCollider, spawnPos, Quaternion.identity);
         weaponHitbox.transform.up = player.up;
-
-        Animator anim = weaponHitbox.GetComponentInChildren<Animator>();
+        MeleeAugmentUtility.ApplyRangeScale(weaponHitbox.transform);
 
         GameObject effect = null;
-        if (weakEffectObject != null && strongEffectObject != null)
+        if (weakEffectObject != null)
         {
-            if (chargeTier == chargeAnimNames.Length - 1)
-            {
-                effect = PrefabPool.Instance!.Spawn(strongEffectObject, spawnPos, Quaternion.identity, player);
-                AudioSystem.Play(AudioSystem.Sound.Slash_FireCharged);
-            } 
-            else
-            {
-                effect = PrefabPool.Instance!.Spawn(weakEffectObject, spawnPos, Quaternion.identity, player);
-                AudioSystem.Play(AudioSystem.Sound.Slash_FireBasic);
-            }
-            
+            effect = PrefabPool.Instance!.Spawn(weakEffectObject, spawnPos, Quaternion.identity, player);
             effect.transform.up = player.up;
-            effect.transform.localScale = Vector3.one * (1 + 0.2f * chargeTier);
-            weaponHitbox.transform.localScale = Vector3.one * (1 + 0.2f * chargeTier);
             MeleeAugmentUtility.ApplyRangeScale(effect.transform);
-            MeleeAugmentUtility.ApplyRangeScale(weaponHitbox.transform);
-            IAttackAnimator attackAnimator = effect.GetComponent<IAttackAnimator>();
-            attackAnimator.PlayAnimation();
-        }
-        else
-        {
-            MeleeAugmentUtility.ApplyRangeScale(weaponHitbox.transform);
-            anim.Play(chargeAnimNames[chargeTier]);
+            effect.GetComponent<IAttackAnimator>()?.PlayAnimation();
         }
 
-        float elapsedTime = 0f;
-        while (elapsedTime < duration)
-        {
-            // float alpha = Mathf.Lerp(1f, 0f, elapsedTime / duration);
+        AudioSystem.Play(AudioSystem.Sound.Slash_FireBasic);
 
-            elapsedTime += Time.deltaTime;
-            yield return null;
-        }
+        yield return new WaitForSeconds(duration);
 
         PrefabPool.Instance!.Release(weaponHitbox);
         if (effect != null)
         {
             PrefabPool.Instance!.Release(effect);
         }
-        applyBurn = false;
-    }
-
-    [Header("Bomb Cascade")]
-    [SerializeField] private GameObject bombObject;
-    [SerializeField] private int waves = 3;
-    [SerializeField] private int bombsPerWave = 5;
-    [SerializeField] private float fanAngle = 60f;          // total arc angle
-    [SerializeField] private float startDistance = 1.5f;    // first wave distance
-    [SerializeField] private float waveDistanceStep = 1.2f; // how much farther each wave is
-    [SerializeField] private float waveDelay = 0.15f;
-
-    void SpawnBombCascade(Transform player)
-    {
-        StartCoroutine(SpawnBombCascadeRoutine(player));
-    }
-
-    private IEnumerator SpawnBombCascadeRoutine(Transform player)
-    {
-        Vector2 forward = player.up;
-
-        for (int wave = 0; wave < waves; wave++)
-        {
-            float distance = startDistance + wave * waveDistanceStep;
-
-            float angleStep = bombsPerWave > 1
-                ? fanAngle / (bombsPerWave - 1)
-                : 0f;
-
-            float startAngle = -fanAngle * 0.5f;
-
-            for (int i = 0; i < bombsPerWave; i++)
-            {
-                float angle = startAngle + angleStep * i;
-
-                // Rotate forward vector around Z
-                Vector2 dir = Quaternion.Euler(0f, 0f, angle) * forward;
-                Vector2 spawnPos = (Vector2)player.position + dir.normalized * distance;
-
-                var bomb = PrefabPool.Instance!.Spawn(
-                    bombObject,
-                    spawnPos,
-                    Quaternion.identity
-                );
-                foreach (var ps in bomb.GetComponentsInChildren<ParticleSystem>(true))
-                    ps.Play(true);
-                var pooled = bomb.GetComponent<PooledInstance>();
-                if (pooled != null)
-                    pooled.ReleaseWhenParticlesDone();
-            }
-            AudioSystem.Play(AudioSystem.Sound.Slash_FireEruption);
-            yield return new WaitForSeconds(waveDelay);
-        }
     }
 
     public float OnTap(Transform player, HashSet<UpgradeType> upgrades)
     {
+        // A charge release arrives here too (ReleaseChargeAttack dispatches to OnTap); isCharging tells
+        // them apart.
+        if (isCharging)
+        {
+            int tier = ChargeTier();
+            ResetCharge();
+            CallMeteors(player, upgrades, tier);
+            return chargeCooldown;
+        }
+
         transform.position = MeleeAugmentUtility.ForwardOffset(player, distanceFromPlayer);
         transform.up = player.up;
         StartCoroutine(Swing(player));
         StartCoroutine(FireballBurst(player));
-        ResetCharge();
         return meleeCooldown;
     }
+
+    /// <summary>0 under half a charge, 1 from half, 2 at full.</summary>
+    private int ChargeTier()
+    {
+        float progress = maxChargeTime > 0f ? Mathf.Clamp01(chargeDuration / maxChargeTime) : 1f;
+        return Mathf.Clamp((int)(progress * 2f), 0, 2);
+    }
+
+    // ---- Charge: meteors ----
+
+    private void CallMeteors(Transform player, HashSet<UpgradeType> upgrades, int tier)
+    {
+        int count = meteorsPerTier.Length > 0 ? meteorsPerTier[Mathf.Min(tier, meteorsPerTier.Length - 1)] : 1;
+
+        // Onto the nearest enemy the aim would snap to, else straight ahead.
+        Vector2 target = ActiveEnemyRegistry.TryGetNearest(player.position, autoAimRadius, out EnemyController nearest, out _)
+            ? (Vector2)nearest.transform.position
+            : (Vector2)player.position + (Vector2)player.up * meteorFallbackDistance;
+
+        StartCoroutine(MeteorShower(target, count, upgrades.Contains(UpgradeType.Fire_RangedBurn)));
+    }
+
+    private IEnumerator MeteorShower(Vector2 target, int count, bool burn)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            // The first lands dead on the target; the rest scatter round it.
+            Vector2 landing = i == 0 ? target : target + Random.insideUnitCircle * meteorScatterRadius;
+            StartCoroutine(Meteor(landing, burn));
+
+            if (i < count - 1)
+            {
+                yield return new WaitForSeconds(meteorInterval);
+            }
+        }
+    }
+
+    private IEnumerator Meteor(Vector2 landing, bool burn)
+    {
+        if (meteorPrefab != null)
+        {
+            GameObject meteor = PrefabPool.Instance!.Spawn(meteorPrefab, landing, Quaternion.identity);
+            meteor.GetComponent<PooledInstance>()?.ReleaseAfter(meteorLifetime);
+        }
+
+        yield return new WaitForSeconds(meteorFallTime);
+
+        Blast(landing, meteorRadius, meteorDamageMultiplier, burn, 1f);
+    }
+
+    /// <summary>Damages every enemy around <paramref name="point"/> and plays the impact there.</summary>
+    private void Blast(Vector2 point, float radius, float damageMultiplier, bool burn, float visualScale)
+    {
+        if (meteorImpactPrefab != null)
+        {
+            GameObject impact = PrefabPool.Instance!.Spawn(meteorImpactPrefab, point, Quaternion.identity);
+            impact.transform.localScale = Vector3.one * visualScale;
+            foreach (ParticleSystem ps in impact.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                ps.Play(true);
+            }
+
+            impact.GetComponent<PooledInstance>()?.ReleaseWhenParticlesDone();
+        }
+
+        AudioSystem.Play(AudioSystem.Sound.Slash_FireEruption);
+
+        if (GameManager.Instance == null)
+        {
+            return;
+        }
+
+        float damage = GameManager.Instance.GetEffectiveBaseDamage() * GameManager.Instance.GetEffectiveRangedMultiplier() * damageMultiplier;
+        MeleeAugmentUtility.DamageEnemiesInRadius(point, radius, enemy =>
+        {
+            enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Fire, damage),
+                new MoveType(Element.Fire, AttackKind.Ranged));
+            if (burn)
+            {
+                GameManager.Instance.AddEffect(enemy, GameManager.EnemyEffect.Burn, meteorBurnTicks);
+            }
+        });
+    }
+
+    // ---- Tap: fireballs ----
 
     /// <summary>
     /// The spellblade's real payload: a short burst of homing fireballs fanned around the player's facing.
@@ -265,11 +289,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     {
         if (isCharging && chargeDuration < maxChargeTime)
         {
-            chargeDuration += Time.deltaTime;
-            if (chargeDuration >= maxChargeTime)
-            {
-                chargeDuration = maxChargeTime;
-            }
+            chargeDuration = Mathf.Min(chargeDuration + Time.deltaTime, maxChargeTime);
         }
     }
 
@@ -322,14 +342,9 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
     public void OnMeleeHit(Transform player, EnemyController enemy, HashSet<UpgradeType> upgrades)
     {
-        AttackKind kind = chargeTier > 0 ? AttackKind.MeleeCharge : AttackKind.MeleeStrike;
-        float damage = GameManager.Instance.GetEffectiveBaseDamage() * meleeDamageMultiplier * (1f + 0.2f * chargeTier);
+        float damage = GameManager.Instance.GetEffectiveBaseDamage() * meleeDamageMultiplier;
         enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Fire, damage),
-            new MoveType(Element.Fire, kind));
-        if (applyBurn)
-        {
-            GameManager.Instance.AddEffect(enemy, GameManager.EnemyEffect.Burn, 3);
-        }
+            new MoveType(Element.Fire, AttackKind.MeleeStrike));
     }
 
     public void OnRangedFlight(Transform player, SwordProjectile sword, HashSet<UpgradeType> upgrades)
