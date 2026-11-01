@@ -1,0 +1,364 @@
+# Archetype Plan — finish every weapon, then two archetypes each
+
+> **Goal:** Every core element's tap and charge match the team design doc, and every element gets two
+> mutually exclusive **archetypes**, offered as augments: take one and its sibling is gone for the run.
+> **Scope:** Fire, Ice, Lightning, Wind, Earth, Dark, Light. Not Physical. Source: the team's Google
+> design doc, "Sword changes to match that element" block (local copy read for this plan).
+> **Order:** Light first (smallest, proves the lock), then Earth → Fire → Dark → Ice → Wind → Lightning.
+> Each element: its tap/charge fix, then its two archetypes.
+>
+> Approved 2026-11-01. The status table is kept current as commits land.
+
+---
+
+## Context
+
+The OpenSauce feedback said upgrades "don't create distinct playstyles". The design doc answers with a
+weapon per element plus two archetypes each. The Element Expansion work landed Earth, Dark and Light, but
+the four original elements predate the doc: Ice and Wind have **no charge**, Fire's charge is locked
+behind an augment and fires a bomb fan rather than meteors, and Earth's shot doesn't pierce. No
+archetypes exist.
+
+The user wants it lean: no per-archetype class tree, little boilerplate, reuse what exists.
+
+## How archetypes work (the whole system)
+
+The existing upgrade path already does nearly everything:
+
+- **An archetype is just an `UpgradeType`.** Appended to the enum (`ElementManager.cs:8`), named
+  `<Element>_<Name>`. Element tagging, the ultimate ledger, the run reset and the debug menu all work off
+  that name with no changes. Weapons already receive `HashSet<UpgradeType>` in every hook and branch on
+  `upgrades.Contains(...)`.
+- **One small store-item class, `ArchetypeStoreItem : ElementUpgradeLoadableStoreItem`**
+  (`Assets/Aaron/Scripts/ShopSystem/`). It has one serialized field, `sibling`, and overrides the
+  existing virtual `IsOfferable` (honoured by `IItemCatalogExtensions.cs:64`), the same way
+  `LearnTuneStoreItem` does:
+  ```
+  IsOfferable = element equipped && !owned(self) && !owned(sibling)
+  ```
+  `owned` = `ElementManager.Instance?.HasUpgrade(x) == true`, which is already synced from the inventory.
+  The element comes from `UpgradeTypeSerializer.TryGetElement`.
+- **`GearManager.IsElementEquipped(Element)`**, a static helper of about 8 lines that returns true when
+  there's no Instance, matching LearnTune. All 7 elements are equipped today, so this only matters once
+  loadouts vary.
+- **Assets:** `Assets/Aaron/ScriptableObjects/Items/Archetypes/arch_<element>_<name>.asset`, **Diamond
+  (Elite)** tier, `id` typed as `elem-upgrade-<Enum>`. The custom inspector skips subclasses, so assets
+  are created and filled through MCP. The catalog is reloaded with "Load From Folder", which also makes
+  them grantable from the debug menu.
+- **Both enum values are appended in the element's first archetype commit**, so `sibling` can point at
+  a real value. Each archetype's *asset* lands with its behaviour, so nothing inert is ever offered.
+- **Both owned** (only possible through the debug menu): each weapon branches with a fixed priority, so
+  nothing fires twice.
+- **Weapon state lives in the weapon** (fan in flight, mirage count, Cadenza cursor, brute). It is reset
+  in `OnBuffStart`/`OnBuffEnd` like Lightning's `empoweredUntil`. Ownership itself is derived from the
+  inventory, so a new run resets it for free.
+
+## Rules
+
+1. **Playtest gate.** Every commit answers *"what can I do in Play Mode that I couldn't before?"*
+2. **Clean compile.** After every C# change: `refresh_unity`, then `read_console` for errors; continue
+   only at zero. EditMode suite after any shop or augment change.
+3. **Verified in play through MCP** before a commit is marked done (grant through the blob or debug
+   menu, drive `BeginChargeAttack`/`ReleaseChargeAttack`, screenshot).
+4. **Regression check.** The other elements must still tap and charge as before.
+5. **Visuals in prefabs and clips** (AGENTS.md), in the cartoon style: code only places, aims and
+   Y-scales pooled prefabs. Fades, spins and falls are AnimationClips. New prefabs go under
+   `Assets/Visuals/`, never `Prototype*/`.
+6. **Numbers are starting knobs.** Every value below is a serialized field, tuned in playtest.
+7. **Commit straight to `main`, never push.**
+
+---
+
+## Status
+
+| Commit | Title | Committed | Editor pass | Verified in play |
+|---|---|---|---|---|
+| 00 | Add this plan to FeatureDocumentation | ✅ | n/a | n/a |
+| 01 | Archetype lock + Light **Jackpot** (Grand Chord leaves the base kit) | ☐ | ☐ | ☐ |
+| 02 | Light **Cadenza** | ☐ | ☐ | ☐ |
+| 03 | Earth: the shot pierces | ☐ | ☐ | ☐ |
+| 04 | Earth **Gatling** | ☐ | ☐ | ☐ |
+| 05 | Earth **Buster** | ☐ | ☐ | ☐ |
+| 06 | Fire: charge is base kit and calls meteors | ☐ | ☐ | ☐ |
+| 07 | Fire **Beams** | ☐ | ☐ | ☐ |
+| 08 | Fire **Cluster bombs** | ☐ | ☐ | ☐ |
+| 09 | Dark: every Dark melee kill raises a shade | ☐ | ☐ | ☐ |
+| 10 | Dark **Horde** | ☐ | ☐ | ☐ |
+| 11 | Dark **Abomination** | ☐ | ☐ | ☐ |
+| 12 | Ice: charge — spear rush | ☐ | ☐ | ☐ |
+| 13 | Ice **Combo** | ☐ | ☐ | ☐ |
+| 14 | Ice **Zone** | ☐ | ☐ | ☐ |
+| 15 | Wind: charge — boomerang fan | ☐ | ☐ | ☐ |
+| 16 | Wind **Enlarge** | ☐ | ☐ | ☐ |
+| 17 | Wind **Absorb** | ☐ | ☐ | ☐ |
+| 18 | Lightning: hit intercept + **Flow** | ☐ | ☐ | ☐ |
+| 19 | Lightning **Mirage** | ☐ | ☐ | ☐ |
+| 20 | Docs + final playtest list | ☐ | n/a | n/a |
+
+Already matching the doc, so no change: Light's tap and charge, Dark's arc swing and blink-circle,
+Lightning's tap and sheathe-iaido counter, Earth's rooted aim, Fire's tap (weak sweep + homing fireballs),
+Ice's tap thrust, Wind's reflecting tap.
+
+---
+
+## L — Light
+
+### Commit 01 — Archetype lock + Jackpot
+
+| | |
+|---|---|
+| **Adds** | `ArchetypeStoreItem`; `GearManager.IsElementEquipped`; `UpgradeType.Light_Jackpot`, `Light_Cadenza`; `arch_light_jackpot.asset` (sibling Cadenza) |
+| **Changes** | `LightWeapon.PlayRolledTune` passes `jackpot` to `HarpTune.Roll` only when `Light_Jackpot` is owned (null otherwise; `Roll`'s null branch is already tested). `jackpotChance` on CoreSystems goes from 0.03 to **0.08** |
+| **Fix** | Two mis-numbered existing assets: `up_elec_3` (Thunderstep) `elementUpgrade` 7→9 and `up_generic_attunement` 8→10. Today Thunderstep is tagged and counted as a Wind augment, and opening either asset in the Inspector silently rewrites it into a duplicate Wind upgrade |
+| **Verify** | 300 Elite offer rolls: Jackpot appears; after granting it, 0 appearances. Base Light never rolls the jackpot over 2k rolls; with it the rate is about 8%. EditMode suite passes |
+| **Playtest** | Fresh run: Light never plays the jackpot. Take Jackpot → "JACKPOT!" about 1 tap in 12 |
+
+### Commit 02 — Cadenza
+
+| | |
+|---|---|
+| **Adds** | `arch_light_cadenza.asset` (sibling Jackpot) |
+| **Effect** | Tap plays the **next** tune in a fixed cycle over `repertoire.Owned` (starters, then learned tunes in `learnable` order), skipping the Jackpot family. Charge strums the **last played tune** `round(lerp(2,5,charge))` times instead of independent rolls. With nothing played yet, the charge plays the next tune first |
+| **State** | `cadenzaIndex`, `lastTune` on `LightWeapon`, reset in `OnBuffStart`. Cadenza beats Jackpot if both are owned |
+| **Verify** | Owning one archetype → the other never appears in 300 Elite rolls (the lock, end to end) |
+| **Playtest** | Taps cycle Flurry → Lullaby → Fortissimo → …; hold strums the last tune 2–5 times; Jackpot is gone from offers |
+
+---
+
+## E — Earth  *(quick press stays doing nothing — user decision)*
+
+### Commit 03 — The shot pierces
+
+| | |
+|---|---|
+| **Adds** | `PlayerProjectile.EnablePierce()` (opt-in like `EnableHoming`/`EnableExplosion`, reset in `OnSpawned`): each enemy takes the shot's **direct** damage once (its own hit set, separate from `blastHits`), and the rock keeps flying. It bursts on the Arena layer, **and on timeout** when piercing (today a timed-out shot vanishes) |
+| **Changes** | `EarthWeapon.LaunchRock` enables pierce; the class comment ("all damage comes from the blast") is updated |
+| **Accepted** | An enemy by the wall can take the pierce hit and the burst. The burst share is a knob if that's too strong |
+| **Playtest** | A charged rock tears through a line of enemies and bursts on the wall behind them |
+
+### Commit 04 — Gatling
+
+| | |
+|---|---|
+| **Adds** | `UpgradeType.Earth_Gatling`, `Earth_Buster`; `arch_earth_gatling.asset` |
+| **Changes** | `PlayerController.UpdateAimLock` also sets `transform.up = aim` while rooted (one line), so a weapon can read live aim mid-hold |
+| **Effect** | After the 0.5s build, `Update` fires small rocks (0.35×, scale 0.45, no pierce or burst) on an interval easing from 0.30s to 0.08s over 2s of firing, scaled by `MeleeAugmentUtility.ScaleCooldown`. Release ends the volley without a big shot. Phase label "FIRING". Gatling beats Buster if both |
+| **Playtest** | Hold Earth → the turret builds, then spits rocks faster and faster wherever the left stick aims |
+
+### Commit 05 — Buster
+
+| | |
+|---|---|
+| **Adds** | `arch_earth_buster.asset` |
+| **Effect** | Rock scale ×1.6, applied **after** the existing 1.6 cap (otherwise a full charge gains nothing). Enemies the rock's body passes through (the centre line) take ×2 direct damage. The burst is unchanged |
+| **Playtest** | A huge rock: enemies it drives through take double; the burst behind them is the same |
+
+---
+
+## F — Fire
+
+### Commit 06 — The charge is base kit and calls meteors
+
+| | |
+|---|---|
+| **Changes** | Charge no longer needs `Fire_ChargeMelee` (`OnCharge` and `CanShowChargeIndicator` gates removed). `OnTap` gets an explicit `isCharging` release branch |
+| **Effect** | Release calls **1 / 3 / 5 meteors** by tier, onto the nearest enemy in auto-aim range (`ActiveEnemyRegistry`), else 6 ahead, scattered within 2.5, 0.12s apart. No fireballs and no strong slash on release |
+| **Damage** | Each impact deals damage directly (`MeleeAugmentUtility.DamageEnemiesInRadius`, ranged multiplier, Burn if Sear is owned), not through a hitbox, so switching element mid-fall still lands Fire damage |
+| **Adds** | `FireMeteor.prefab` (script-free: shadow ring + falling meteor, fall clip; the weapon waits a serialized `meteorFallTime` that matches the clip) and a hitbox-free impact variant of the eruption effect |
+| **Retires** | `up_fire_1.asset` (Fire_ChargeMelee) is deleted from the catalog; the enum value stays, marked retired. The dead cascade / strong-slash code and fields go (`strongCollider`, `strongEffectObject`, `chargeAnimNames`, `applyBurn`, cascade knobs, charge-tier melee scaling) |
+| **Playtest** | Hold Fire (no augment needed) → release → 1–5 meteors drop onto the nearest enemy behind a shadow warning |
+
+### Commit 07 — Beams
+
+| | |
+|---|---|
+| **Adds** | `UpgradeType.Fire_Beams`, `Fire_Cluster`; `arch_fire_beams.asset`; `BeamStrike` (static, `Assets/Scripts/Combat/`, ~30 lines: CircleCast along a direction, stop at the first Arena wall, each enemy once → callback; places and Y-scales a pooled visual prefab). Its second user is commit 11. `FireBeam.prefab` (cartoon ray: flat bands + ink edge, flicker-fade clip) |
+| **Effect** | Tap fires a ray (length 9, width 0.35, 1.0× to every enemy on it) instead of the fireball burst; the weak sweep stays. Charge fires one big ray instead of meteors (length 14, width 0.8 / 1.2 / 1.6 and 1.5× / 2.5× / 3.5× by tier). Beam hits apply Burn when Sear is owned, so Sear isn't stranded. Beams beats Cluster if both |
+| **Playtest** | Tap → a fire ray cuts through every enemy in line; hold → a fat beam |
+
+### Commit 08 — Cluster bombs
+
+| | |
+|---|---|
+| **Adds** | `arch_fire_cluster.asset`; `PlayerProjectile.SetOnImpact(Action<Vector2>?)`, cleared in `OnSpawned` and never set on the minis |
+| **Effect** | Each fireball's impact splits into 3 mini homing fireballs (scale 0.6, 0.25×). Each meteor is followed 0.25s later by 3 smaller blasts in a ring of radius 1.4 (0.5× each), spawned in the same meteor coroutine |
+| **Playtest** | Fireballs burst into homing sparks; every meteor is chased by a ring of small blasts |
+
+---
+
+## D — Dark
+
+### Commit 09 — Every Dark melee kill raises a shade
+
+| | |
+|---|---|
+| **Adds** | `DarkWeapon.Execute(enemy, damage, kind)`: capture target, hit, clear; the one path that can raise |
+| **Changes** | The blink-circle cut uses it, so its kills raise too ("execution with dark melee") |
+| **Playtest** | Killing with the circle cut raises a shade |
+
+### Commit 10 — Horde
+
+| | |
+|---|---|
+| **Adds** | `UpgradeType.Dark_Horde`, `Dark_Abomination`; `arch_dark_horde.asset` |
+| **Effect** | Shade kills raise new shades: a shade gets an owner reference only when Horde is owned and hits through `Execute` (still `feedsCombo: false`). Separate cap `hordeMaxLiveMinions` = 6 |
+| **Playtest** | Your shades' kills raise more shades, up to 6 |
+
+### Commit 11 — Abomination
+
+| | |
+|---|---|
+| **Adds** | `arch_dark_abomination.asset`; `DarkBrute.prefab`, a **variant** of DarkShade (bigger, void-particle child, `drainSeconds` 20); `VoidRay.prefab` (a purple variant of FireBeam) |
+| **Changes** | `DarkMinion` gains three opt-in options the brute variant turns on, with no subclass: `Feed(amount)` (adds health and re-seeks the drain animator so the fade stays in sync); `leashRadius` (only hunts enemies near the player, otherwise walks back to the player); `rayRange` (attacks the nearest enemy in range with `BeamStrike` + VoidRay every `attackInterval` instead of contact damage). Shades leave all three off |
+| **Effect** | With Abomination, the first execution raises the brute (it keeps its own sprite: `Raise(null, …)`), and each later execution feeds it +35% health instead of raising a shade. Abomination beats Horde if both |
+| **Playtest** | Your first execution raises one big brute that stays by you and zaps enemies with a purple ray; more kills heal it |
+
+---
+
+## I — Ice
+
+### Commit 12 — Charge: spear rush
+
+| | |
+|---|---|
+| **Adds** | `MeleeAugmentUtility.ClampToWall(origin, dir, distance, blockers)`, lifted from Dark's `ResolveBlinkDestination`, which now uses it. `IceWeapon : IMeleeChargeProvider` (Dark's small charge block, copied; max 0.8s) |
+| **Effect** | Release rushes along the facing for `lerp(2.5, 6, charge)`, clamped to walls, over 0.22s (attack-speed scaled), with i-frames for the ride. The stretched spear hitbox rides in front: 2.2× + Chill. Cooldown 0.8. The rush direction is cached for hit effects (the `player` argument in `OnMeleeHit` is not the player). Also removes the leftover `Debug.Log("Attack physical")` |
+| **Feel change** | A held press no longer thrusts on release; it rushes |
+| **Playtest** | Hold Ice → release → you charge spear-first through a line of enemies, chilling them |
+
+### Commit 13 — Combo
+
+| | |
+|---|---|
+| **Adds** | `UpgradeType.Ice_Combo`, `Ice_Zone`; `arch_ice_combo.asset` |
+| **Effect** | Tap reach ×0.7 (through `StretchForward`), swing and cooldown ÷1.7. Charge becomes 4 jabs 0.09s apart along the facing (0.9× each, Chill) instead of the rush. Combo beats Zone if both |
+| **Playtest** | Shorter, much faster pokes; hold → a rapid four-jab flurry |
+
+### Commit 14 — Zone
+
+| | |
+|---|---|
+| **Adds** | `arch_ice_zone.asset` |
+| **Effect** | Tap reach ×1.4. Rush hitbox width ×2.2, and every enemy it hits is shoved along the rush with the existing `EnemyController.ApplyPull(enemyPos + rushDir, force)`, so no new knockback API |
+| **Playtest** | Longer thrusts; the rush bulldozes enemies out of your lane |
+
+---
+
+## W — Wind
+
+### Commit 15 — Charge: boomerang fan
+
+| | |
+|---|---|
+| **Adds** | `WindWeapon : IMeleeChargeProvider` (max 0.7s); `WindBoomerangFan.prefab` (melee `PlayerHitbox` + spin clip, fan art in the Wind palette) |
+| **Effect** | Release throws the fan from a coroutine (no new component): out `lerp(4, 8, charge)` at speed 14, then back to the player. The collider toggles at the turn, so each enemy is hit once per leg. Every frame it calls the existing `ReflectProjectiles` around the fan, so shots it touches become darts |
+| **While out** | `OnTap` and `OnCharge` both decline and the blade is hidden. `OnBuffEnd` stops the coroutine and releases the fan |
+| **Feel change** | A held press no longer swings on release; it throws |
+| **Playtest** | Hold Wind → release → the fan sails out and back, cutting enemies both ways and turning shots into darts |
+
+### Commit 16 — Enlarge
+
+| | |
+|---|---|
+| **Adds** | `UpgradeType.Wind_Enlarge`, `Wind_Absorb`; `arch_wind_enlarge.asset` |
+| **Effect** | Damage ×0.6; swing hitbox and effect ×2; reflect radius ×2; fan ×1.8 size and ×1.5 distance. Enlarge beats Absorb if both |
+| **Playtest** | Huge, weaker swings and a giant boomerang |
+
+### Commit 17 — Absorb
+
+| | |
+|---|---|
+| **Adds** | `arch_wind_absorb.asset`; ghost variant of `WindSlashEffect` |
+| **Effect** | `ReflectProjectiles` gets an `absorb` flag: shots are destroyed with no darts, and each block refreshes `empoweredUntil` to 4s. While empowered, every enemy hit by the swing **or** the fan is struck again 0.15s later by a wind-blade echo (ghost slash at the enemy, 0.6×). One path covers tap and charge. Over the player: "ECHO" while empowered (phase label) |
+| **Playtest** | Block shots → "ECHO" over you; for 4s every hit lands a ghostly second cut |
+
+---
+
+## Z — Lightning  *(stays mobile while sheathed — user decision)*
+
+### Commit 18 — Hit intercept + Flow
+
+| | |
+|---|---|
+| **Adds** | `IElementalWeapon.TryInterceptHit(PlayerController, HashSet<UpgradeType>) => false` (default member, mirrors `TryOverrideDash`), forwarded by `ElementManager` to the **active** weapon. `PlayerController.TakeDamage` calls it after the invincibility check; returning true negates the hit. The weapon grants i-frames before returning true, so one shotgun volley can't drain several charges in a frame. Enums `Lightning_Mirage`, `Lightning_Flow`; `arch_lightning_flow.asset` |
+| **Fix** | The iaido destination uses `ClampToWall` (today it can end inside a wall; auto-counters would make that common) |
+| **Flow** | Sheathed for 3s → primed: `ChargeProgress` fills over those 3s and the existing indicator pulses at max; phase label "COUNTER READY". A hit while primed is negated: face the nearest enemy, iaido dash, Empowered. No new prefab |
+| **Playtest** | Hold Lightning 3s → "COUNTER READY"; take a hit → you vanish into a counter-slash instead |
+
+### Commit 19 — Mirage
+
+| | |
+|---|---|
+| **Adds** | `arch_lightning_mirage.asset`; `MirageImages.prefab` (two ghost silhouettes either side of the player, shimmer clip), worn like the harp auras (follows position, not the player's attack rotation). Each ghost hides as it's spent; label "MIRAGE ×2" |
+| **Effect** | A successful counter (passing through an attack during the iaido) sets images to 2. A hit with images left spends one: negated, 0.6s i-frames, face the nearest enemy, iaido dash. Reset in `OnBuffStart`/`OnBuffEnd`. Mirage beats Flow if both |
+| **Playtest** | Dash through a shot → two ghosts appear; your next two hits are dodged with automatic counter-slashes |
+
+### Commit 20 — Docs + final playtest list
+
+`ElementSystem.md` (per-element kit + archetypes), `ShopSystem.md` (`ArchetypeStoreItem`, the lock), the
+AGENTS.md table of contents entry, this doc's status table, and a final "what to playtest" summary.
+
+---
+
+## Decisions taken
+
+1. Archetypes are offered only when the element is equipped; locked means **hidden**, not greyed.
+2. **Diamond** tier, alongside the element upgrades. A per-asset tuning knob.
+3. The Grand Chord leaves Light's base kit; it exists only through **Jackpot**, at 8% flat (no crit stat
+   exists to scale it with).
+4. Earth's quick press keeps doing nothing (commit 04's choice stands).
+5. Lightning stays mobile while sheathed; the dash follows the weapon indicator as today.
+6. Existing element augments stay. Exception: `Fire_ChargeMelee` is retired, because the charge is now
+   base kit.
+7. Archetypes count toward their element's ultimate through the ledger (automatic).
+8. **No new EditMode tests.** The lock is a one-line predicate over singletons, and asset correctness is
+   checked through MCP (per the no-prefab-pinning rule). The existing suite runs after every shop or
+   augment change.
+
+## Known adjacent issues (not fixed here, recorded so they aren't lost)
+
+- **5 of the 10 Diamond element upgrades do nothing today**: Ice_EmpowerMelee, Ice_RangedChill,
+  Wind_Windstorm, Wind_RendingGale and Lightning_Thunderstep all hang off the dead sword throw or cleave.
+  They dilute the archetypes' odds in Diamond offers. Candidate follow-up.
+- Melee/ranged hitbox damage routes to whichever element is active when it lands
+  (`PlayerHitbox` → `ElementManager`); meteors avoid it by dealing damage directly.
+- `ChainLightningProjectile` tags its damage as Ice.
+- The Earth ballista actor (old commit 05) was never built.
+- Enemy melee has no discrete hitbox, so the iaido can't counter it.
+- Both siblings can show in the same offer (harmless: one pick). The debug menu can grant both (fixed
+  priority handles it).
+
+## Verification (every commit, through Unity MCP)
+
+1. `refresh_unity` (compile) → `read_console types:["error"]` until zero errors.
+2. Shop or augment changes → `run_tests` EditMode, all pass.
+3. Play: `manage_editor play` → grant the archetype (`PlayerBlob.ReceiveItem` with the tagged id, or
+   the debug menu) → set the element → drive taps and `BeginChargeAttack`/`ReleaseChargeAttack` through
+   `execute_code` → read effects (damage, positions, counts) and take screenshots. Lock commits: 300
+   `GetRandomItemsForExactTier(3, Elite)` rolls before and after granting.
+4. Regression: tap and charge every other element once.
+5. Update the status table, commit to `main` (no push).
+
+## Quick reference — what to play after each commit
+
+| After | Play this |
+|---|---|
+| 01 | Light never jackpots; take Jackpot → "JACKPOT!" ~1 in 12 taps |
+| 02 | Cadenza: taps cycle in order; hold repeats the last tune; Jackpot gone from offers |
+| 03 | Earth rock pierces a line and bursts on the wall |
+| 04 | Gatling: hold → accelerating rock stream |
+| 05 | Buster: giant rock, double damage on the line |
+| 06 | Fire hold → meteors onto the nearest enemy |
+| 07 | Beams: tap ray, charged fat beam |
+| 08 | Cluster: fireballs split; meteors chased by small blasts |
+| 09 | Dark circle-cut kills raise shades |
+| 10 | Horde: shades raise shades (max 6) |
+| 11 | Abomination: one brute, void ray, heals on kills |
+| 12 | Ice hold → spear rush |
+| 13 | Combo: fast short pokes, four-jab charge |
+| 14 | Zone: long pokes, rush shoves enemies |
+| 15 | Wind hold → boomerang fan |
+| 16 | Enlarge: giant weak swings and fan |
+| 17 | Absorb: block → "ECHO", second cuts |
+| 18 | Flow: sheathe 3s → auto-counter a hit |
+| 19 | Mirage: counter → two ghosts that eat hits |
