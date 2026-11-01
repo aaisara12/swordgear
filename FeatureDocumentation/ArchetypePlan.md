@@ -88,7 +88,7 @@ The existing upgrade path already does nearly everything:
 | 12 | Ice: charge — spear rush | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 13 | Ice **Combo** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 14 | Ice **Zone** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 15 | Wind: charge — boomerang fan | ☐ | ☐ | ☐ |
+| 15 | Wind: charge — boomerang fan | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 16 | Wind **Enlarge** | ☐ | ☐ | ☐ |
 | 17 | Wind **Absorb** | ☐ | ☐ | ☐ |
 | 18 | Lightning: hit intercept + **Flow** | ☐ | ☐ | ☐ |
@@ -272,6 +272,8 @@ Ice's tap thrust, Wind's reflecting tap.
 | **Effect** | Release throws the fan from a coroutine (no new component): out `lerp(4, 8, charge)` at speed 14, then back to the player. The collider toggles at the turn, so each enemy is hit once per leg. Every frame it calls the existing `ReflectProjectiles` around the fan, so shots it touches become darts |
 | **While out** | `OnTap` and `OnCharge` both decline and the blade is hidden. `OnBuffEnd` stops the coroutine and releases the fan |
 | **Feel change** | A held press no longer swings on release; it throws |
+| **Built** | `Prefabs/Wind/WindBoomerangFan.prefab` (three ink-rimmed leaf blades round a hub, ×1.3; trigger + kinematic body + melee `PlayerHitbox`; `Animations/WindBoomerang/WindBoomerang_Spin` 0.3s loop) |
+| **Verified** | Full charge at a staged enemy 4 ahead: the fan peaked 7.98 out, turned at 0.58s and was caught at 1.08s; the enemy took one cut going out (0.20s) and one coming back (0.73s), plus a dart from its own shot the fan turned. A tap while the fan was out returned 0. A frame mid-flight shows the fan |
 | **Playtest** | Hold Wind → release → the fan sails out and back, cutting enemies both ways and turning shots into darts |
 
 ### Commit 16 — Enlarge

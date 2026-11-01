@@ -438,6 +438,18 @@ MonoBehaviour:
   dartSpreadAngle: 40
   dartSpreadStep: 12
   dartSpawnOffset: 0.4
+  boomerangPrefab: {fileID: 6822728678325242786, guid: 0e8c63b76c821604bbfba8f9a7dc96f2, type: 3}
+  maxChargeTime: 0.7
+  boomerangMinDistance: 4
+  boomerangMaxDistance: 8
+  boomerangSpeed: 14
+  boomerangDamageMultiplier: 0.8
+  boomerangReflectRadius: 1.2
+  boomerangCatchDistance: 0.8
+  boomerangMaxReturnSeconds: 3
+  boomerangBlockers:
+    serializedVersion: 2
+    m_Bits: 128
   maxWindCharges: 2
   wispEffectPrefab: {fileID: 5943037512361198043, guid: abe8edd0a5ccac14885160cd4de1d301, type: 3}
   wispBaseRadius: 1.5

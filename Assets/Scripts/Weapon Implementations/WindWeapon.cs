@@ -7,8 +7,12 @@ using UnityEngine;
 /// swinging are batted away and reborn as wind darts flying along the direction the player swung. The
 /// reflect window is the swing plus a short grace period — long enough to forgive late input, short enough
 /// that it still reads as a parry rather than a passive aura.
+/// <para>
+/// The charge throws the fan like a boomerang: out along the facing, back to the player, cutting what it
+/// passes both ways and turning shots it touches into darts. The player is fanless until it's back.
+/// </para>
 /// </summary>
-public class WindWeapon : MonoBehaviour, IElementalWeapon
+public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 {
     [Header("Hitbox Spawning")]
     [SerializeField] private GameObject weaponCollider;
@@ -44,6 +48,25 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon
     [SerializeField] private float dartSpreadStep = 12f;
     [SerializeField] private float dartSpawnOffset = 0.4f;
 
+    [Header("Charge — boomerang fan")]
+    [Tooltip("The thrown fan: a melee PlayerHitbox with its spin authored in its own clip. Moved here, not by itself.")]
+    [SerializeField] private GameObject boomerangPrefab;
+    [Tooltip("Seconds of hold for the longest throw.")]
+    [SerializeField] private float maxChargeTime = 0.7f;
+    [Tooltip("How far the fan flies out with almost no charge, and at full charge.")]
+    [SerializeField] private float boomerangMinDistance = 4f;
+    [SerializeField] private float boomerangMaxDistance = 8f;
+    [SerializeField] private float boomerangSpeed = 14f;
+    [Tooltip("× base damage per pass: an enemy is cut once going out and once coming back.")]
+    [SerializeField] private float boomerangDamageMultiplier = 0.8f;
+    [Tooltip("Radius round the fan that turns enemy shots into darts as it flies.")]
+    [SerializeField] private float boomerangReflectRadius = 1.2f;
+    [Tooltip("How close to the player the fan has to get to count as caught.")]
+    [SerializeField] private float boomerangCatchDistance = 0.8f;
+    [Tooltip("Backstop on the return leg, in case the fan can't reach the player.")]
+    [SerializeField] private float boomerangMaxReturnSeconds = 3f;
+    [SerializeField] private LayerMask boomerangBlockers = 1 << 7;
+
     [Header("Wind Charges")]
     [SerializeField] private int maxWindCharges = 5;
 
@@ -70,6 +93,125 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon
 
     private int windCharges = 0;
     private int _lastFlightFrame = -1;
+
+    private bool isCharging;
+    private float chargeDuration;
+
+    // The fan in flight: while it's out, the player has nothing to swing or throw.
+    private GameObject thrownFan;
+    private Coroutine boomerangRoutine;
+    private PlayerController fanThrower;
+    private bool FanOut => thrownFan != null;
+
+    // ---- IMeleeChargeProvider ----
+
+    public bool IsCharging => isCharging;
+
+    public float ChargeProgress =>
+        isCharging && maxChargeTime > 0f ? Mathf.Clamp01(chargeDuration / maxChargeTime) : 0f;
+
+    public bool IsMaxCharge =>
+        isCharging && maxChargeTime > 0f && chargeDuration >= maxChargeTime;
+
+    // No upgrade gate: the boomerang is Wind's baseline charge. Nothing to show while the fan is away.
+    public bool CanShowChargeIndicator(HashSet<UpgradeType> upgrades, PlayerController player) =>
+        player.IsMeleeReady && !FanOut;
+
+    public void OnCharge(Transform player, HashSet<UpgradeType> upgrades, bool cancel = false)
+    {
+        if (cancel || FanOut)
+        {
+            ResetCharge();
+            return;
+        }
+
+        if (isCharging)
+        {
+            return;
+        }
+
+        isCharging = true;
+        chargeDuration = 0f;
+    }
+
+    private void Update()
+    {
+        if (isCharging && chargeDuration < maxChargeTime)
+        {
+            chargeDuration = Mathf.Min(chargeDuration + Time.deltaTime, maxChargeTime);
+        }
+    }
+
+    private void ResetCharge()
+    {
+        isCharging = false;
+        chargeDuration = 0f;
+    }
+
+    /// <summary>
+    /// The boomerang: out along the facing (stopping short of walls), then back to the player. The collider
+    /// is toggled at the turn so every enemy gets cut once on each leg.
+    /// </summary>
+    private IEnumerator ThrowFan(Transform player, float charge)
+    {
+        Vector2 direction = ((Vector2)player.up).sqrMagnitude > 0.001f ? ((Vector2)player.up).normalized : Vector2.up;
+        float distance = MeleeAugmentUtility.ScaleDistance(Mathf.Lerp(boomerangMinDistance, boomerangMaxDistance, charge));
+        Vector2 start = player.position;
+        Vector2 turnPoint = MeleeAugmentUtility.ClampToWall(start, direction, distance, boomerangBlockers, 0.5f);
+
+        thrownFan = PrefabPool.Instance!.Spawn(boomerangPrefab, start, Quaternion.identity);
+        MeleeAugmentUtility.ApplyRangeScale(thrownFan.transform);
+        Collider2D fanCollider = thrownFan.GetComponent<Collider2D>();
+        fanThrower = player.GetComponent<PlayerController>();
+        fanThrower?.SetWeaponVisible(false);
+        AudioSystem.Play(AudioSystem.Sound.Slash_Basic);
+
+        int reflected = 0;
+
+        // Out.
+        while (thrownFan != null && Vector2.Distance(thrownFan.transform.position, turnPoint) > 0.05f)
+        {
+            thrownFan.transform.position = Vector2.MoveTowards(thrownFan.transform.position, turnPoint, boomerangSpeed * Time.deltaTime);
+            reflected += ReflectProjectiles(thrownFan.transform.position, direction, reflected, boomerangReflectRadius);
+            yield return null;
+        }
+
+        // Turn: re-arm the hitbox so the way back cuts again.
+        if (fanCollider != null)
+        {
+            fanCollider.enabled = false;
+            yield return new WaitForFixedUpdate();
+            fanCollider.enabled = true;
+        }
+
+        // Back.
+        float returning = 0f;
+        while (thrownFan != null && player != null && returning < boomerangMaxReturnSeconds
+               && Vector2.Distance(thrownFan.transform.position, player.position) > boomerangCatchDistance)
+        {
+            Vector2 back = ((Vector2)player.position - (Vector2)thrownFan.transform.position).normalized;
+            thrownFan.transform.position = Vector2.MoveTowards(thrownFan.transform.position, player.position, boomerangSpeed * Time.deltaTime);
+            reflected += ReflectProjectiles(thrownFan.transform.position, back, reflected, boomerangReflectRadius);
+            returning += Time.deltaTime;
+            yield return null;
+        }
+
+        CatchFan();
+    }
+
+    /// <summary>Returns the fan to the player's hand, from wherever it is.</summary>
+    private void CatchFan()
+    {
+        if (thrownFan != null)
+        {
+            PrefabPool.Instance!.Release(thrownFan);
+        }
+
+        thrownFan = null;
+        boomerangRoutine = null;
+        fanThrower?.SetWeaponVisible(true);
+        fanThrower = null;
+    }
 
     private IEnumerator Swing(Transform player)
     {
@@ -115,7 +257,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon
             // Recomputed rather than read off the hitbox: the hitbox is gone during the grace window, and
             // anchoring to the player keeps the fan held out in front of them if they walk after swinging.
             Vector2 reflectCenter = (Vector2)player.position + swingFacing * reach;
-            reflectedThisSwing += ReflectProjectiles(reflectCenter, swingFacing, reflectedThisSwing);
+            reflectedThisSwing += ReflectProjectiles(reflectCenter, swingFacing, reflectedThisSwing, reflectRadius);
 
             elapsedTime += Time.deltaTime;
 
@@ -150,14 +292,14 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon
     /// Consumes every enemy projectile inside the fan and replaces each with a wind dart launched along the
     /// swing direction. Returns how many were reflected so the caller can keep fanning subsequent darts out.
     /// </summary>
-    private int ReflectProjectiles(Vector2 center, Vector2 facing, int alreadyReflected)
+    private int ReflectProjectiles(Vector2 center, Vector2 facing, int alreadyReflected, float radius)
     {
         if (windDartPrefab == null)
         {
             return 0;
         }
 
-        int count = Physics2D.OverlapCircleNonAlloc(center, reflectRadius, _reflectScanBuffer, reflectLayers);
+        int count = Physics2D.OverlapCircleNonAlloc(center, radius, _reflectScanBuffer, reflectLayers);
         int reflected = 0;
 
         for (int i = 0; i < count; i++)
@@ -217,6 +359,27 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon
 
     public float OnTap(Transform player, HashSet<UpgradeType> upgrades)
     {
+        // The fan is in the air: nothing to swing until it's caught.
+        if (FanOut)
+        {
+            ResetCharge();
+            return 0f;
+        }
+
+        // A charge release arrives here too (ReleaseChargeAttack dispatches to OnTap); isCharging tells
+        // them apart.
+        if (isCharging)
+        {
+            float charge = ChargeProgress;
+            ResetCharge();
+            if (boomerangPrefab != null)
+            {
+                boomerangRoutine = StartCoroutine(ThrowFan(player, charge));
+            }
+
+            return meleeCooldown;
+        }
+
         float seekRadius = MeleeAugmentUtility.ScaleSeekRadius(attackRadius);
         if (!ActiveEnemyRegistry.TryGetNearest(player.position, seekRadius, out EnemyController nearestEnemy, out float shortestDistance))
         {
@@ -236,6 +399,15 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon
     public void OnBuffEnd(Transform player, SwordProjectile sword, HashSet<UpgradeType> upgrades)
     {
         windCharges = 0;
+        ResetCharge();
+
+        // Switching away snaps the fan back rather than leaving it hanging in the air.
+        if (boomerangRoutine != null)
+        {
+            StopCoroutine(boomerangRoutine);
+        }
+
+        CatchFan();
     }
 
     public void OnBuffStart(Transform player, SwordProjectile sword, HashSet<UpgradeType> upgrades)
@@ -276,8 +448,11 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon
     public void OnMeleeHit(Transform player, EnemyController enemy, HashSet<UpgradeType> upgrades)
     {
         Testing.CinemachineTrackingTargetFromGameManagerSetter.Shake();
-        enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Wind, GameManager.Instance.GetEffectiveBaseDamage()),
-            new MoveType(Element.Wind, AttackKind.MeleeStrike));
+
+        // While the fan is out nothing else can be swinging, so its hits are the fan's.
+        float multiplier = FanOut ? boomerangDamageMultiplier : 1f;
+        enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Wind, GameManager.Instance.GetEffectiveBaseDamage() * multiplier),
+            new MoveType(Element.Wind, FanOut ? AttackKind.MeleeCharge : AttackKind.MeleeStrike));
 
         if (upgrades.Contains(UpgradeType.Wind_Windstorm))
         {
