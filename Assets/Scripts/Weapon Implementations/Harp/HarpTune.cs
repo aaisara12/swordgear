@@ -206,4 +206,26 @@ public abstract class HarpTune : ScriptableObject
 
         return PickByFamily(owned, familyRoll, tuneRoll);
     }
+
+    /// <summary>
+    /// Cadenza's pick: the first playable tune at or after <paramref name="cursor"/>, in list order,
+    /// wrapping round. Skips what the family roll skips (jackpots, weightless tunes) and moves the cursor
+    /// past the pick, so repeated calls walk the whole arsenal in order.
+    /// </summary>
+    /// <returns>The next tune, or null when nothing in the list is playable.</returns>
+    public static HarpTune? NextInCycle(IReadOnlyList<HarpTune?> tunes, ref int cursor)
+    {
+        for (int step = 0; step < tunes.Count; step++)
+        {
+            int index = (cursor + step) % tunes.Count;
+            HarpTune? tune = tunes[index];
+            if (tune != null && tune.weight > 0f && tune.family != HarpTuneFamily.Jackpot)
+            {
+                cursor = index + 1;
+                return tune;
+            }
+        }
+
+        return null;
+    }
 }

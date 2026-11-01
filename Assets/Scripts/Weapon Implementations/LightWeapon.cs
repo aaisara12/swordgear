@@ -57,6 +57,10 @@ public class LightWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     private bool isCharging;
     private float chargeDuration;
 
+    // Cadenza (Light_Cadenza): where the fixed cycle is, and what it played last for the charge to repeat.
+    private int cadenzaCursor;
+    private HarpTune? lastTune;
+
     private void Awake()
     {
         if (repertoire == null)
@@ -128,7 +132,10 @@ public class LightWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         return tapCooldown;
     }
 
-    /// <summary> Rolls one tune and plays it: reveal, melody, effect. False when nothing was playable. </summary>
+    /// <summary>
+    /// Picks one tune and plays it: reveal, melody, effect. False when nothing was playable. The pick is a
+    /// roll, or with Cadenza the next tune in the cycle — Cadenza wins if both archetypes are somehow owned.
+    /// </summary>
     private bool PlayRolledTune(Transform player, HashSet<UpgradeType> upgrades, float revealXOffset)
     {
         if (repertoire == null)
@@ -137,16 +144,31 @@ public class LightWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         }
 
         IReadOnlyList<HarpTune?> owned = repertoire.Owned;
-        HarpTune? grandChord = upgrades.Contains(UpgradeType.Light_Jackpot) ? jackpot : null;
-        HarpTune? tune = HarpTune.Roll(owned, grandChord, jackpotChance, Random.value, Random.value, Random.value);
-        if (tune == null)
+        HarpTune? tune;
+        if (upgrades.Contains(UpgradeType.Light_Cadenza))
+        {
+            tune = HarpTune.NextInCycle(owned, ref cadenzaCursor);
+        }
+        else
+        {
+            HarpTune? grandChord = upgrades.Contains(UpgradeType.Light_Jackpot) ? jackpot : null;
+            tune = HarpTune.Roll(owned, grandChord, jackpotChance, Random.value, Random.value, Random.value);
+        }
+
+        return PlayTune(player, upgrades, tune, revealXOffset);
+    }
+
+    private bool PlayTune(Transform player, HashSet<UpgradeType> upgrades, HarpTune? tune, float revealXOffset)
+    {
+        if (tune == null || repertoire == null)
         {
             return false;
         }
 
+        lastTune = tune;
         Reveal(player, tune, revealXOffset);
         StartCoroutine(tune.PlayMelody());
-        tune.Play(new HarpContext(player, upgrades, this, owned));
+        tune.Play(new HarpContext(player, upgrades, this, repertoire.Owned));
         return true;
     }
 
@@ -158,9 +180,19 @@ public class LightWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// Each strum is its own full roll (jackpot included, with the archetype), so a Flourish is several pulls of the lever
     /// for the price of holding still on the attack button, not a better version of one pull. The
     /// reveals fan out side by side so every note it played can be read.
+    /// <para>
+    /// With Cadenza the strum repeats the last tune played instead (the next in the cycle, if nothing has
+    /// played yet), so a cycle can be steered: tap round to the tune you want, then hold.
+    /// </para>
     /// </remarks>
     private IEnumerator Flourish(Transform player, HashSet<UpgradeType> upgrades, int tunes)
     {
+        HarpTune? repeat = null;
+        if (upgrades.Contains(UpgradeType.Light_Cadenza) && repertoire != null)
+        {
+            repeat = lastTune != null ? lastTune : HarpTune.NextInCycle(repertoire.Owned, ref cadenzaCursor);
+        }
+
         for (int i = 0; i < tunes; i++)
         {
             if (player == null)
@@ -169,7 +201,14 @@ public class LightWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             }
 
             float x = (i - (tunes - 1) * 0.5f) * flourishRevealSpacing;
-            PlayRolledTune(player, upgrades, x);
+            if (repeat != null)
+            {
+                PlayTune(player, upgrades, repeat, x);
+            }
+            else
+            {
+                PlayRolledTune(player, upgrades, x);
+            }
 
             if (i < tunes - 1)
             {
@@ -211,6 +250,13 @@ public class LightWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         isCharging = true;
         chargeDuration = 0f;
+    }
+
+    /// <summary>Every switch to Light starts the Cadenza cycle from the top, so it's predictable.</summary>
+    public void OnBuffStart(Transform player, SwordProjectile sword, HashSet<UpgradeType> upgrades)
+    {
+        cadenzaCursor = 0;
+        lastTune = null;
     }
 
     /// <summary>Clears the charge whenever the imbue ends, in case something skipped the cancel path.</summary>

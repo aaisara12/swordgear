@@ -136,6 +136,25 @@ public class HarpRollTest
     }
 
     [Test]
+    public void Cadenza_WalksTheListInOrder_SkippingJackpotsAndWeightlessTunes()
+    {
+        HarpTune a = Tune("A", HarpTuneFamily.Offense), b = Tune("B", HarpTuneFamily.Sustain), c = Tune("C", HarpTuneFamily.Streak);
+        var owned = new List<HarpTune?> { a, Tune("Jackpot", HarpTuneFamily.Jackpot), b, null, Tune("Zero", HarpTuneFamily.Offense, 0f), c };
+
+        int cursor = 0;
+        var played = new List<HarpTune?>();
+        for (int i = 0; i < 6; i++)
+        {
+            played.Add(HarpTune.NextInCycle(owned, ref cursor));
+        }
+
+        CollectionAssert.AreEqual(new List<HarpTune?> { a, b, c, a, b, c }, played);
+
+        int empty = 0;
+        Assert.IsNull(HarpTune.NextInCycle(new List<HarpTune?>(), ref empty));
+    }
+
+    [Test]
     public void NothingPlayable_PicksNothing()
     {
         Assert.IsNull(HarpTune.PickByFamily(new List<HarpTune?>(), 0.5f, 0.5f));

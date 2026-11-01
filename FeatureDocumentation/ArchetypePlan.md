@@ -75,7 +75,7 @@ The existing upgrade path already does nearly everything:
 |---|---|---|---|---|
 | 00 | Add this plan to FeatureDocumentation | ✅ | n/a | n/a |
 | 01 | Archetype lock + Light **Jackpot** (Grand Chord leaves the base kit) | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 02 | Light **Cadenza** | ☐ | ☐ | ☐ |
+| 02 | Light **Cadenza** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 03 | Earth: the shot pierces | ☐ | ☐ | ☐ |
 | 04 | Earth **Gatling** | ☐ | ☐ | ☐ |
 | 05 | Earth **Buster** | ☐ | ☐ | ☐ |
@@ -122,6 +122,7 @@ Ice's tap thrust, Wind's reflecting tap.
 | **Effect** | Tap plays the **next** tune in a fixed cycle over `repertoire.Owned` (starters, then learned tunes in `learnable` order), skipping the Jackpot family. Charge strums the **last played tune** `round(lerp(2,5,charge))` times instead of independent rolls. With nothing played yet, the charge plays the next tune first |
 | **State** | `cadenzaIndex`, `lastTune` on `LightWeapon`, reset in `OnBuffStart`. Cadenza beats Jackpot if both are owned |
 | **Verify** | Owning one archetype → the other never appears in 300 Elite rolls (the lock, end to end) |
+| **Verified** | Before: Jackpot 75 / Cadenza 77 appearances in 300 Elite rolls; after taking Cadenza: 0 / 0. Taps played Flurry, Lullaby, Fortissimo, Flurry, Lullaby; a full hold then strummed five Lullabies. `HarpTune.NextInCycle` + a `HarpRollTest` case; EditMode 105/105 |
 | **Playtest** | Taps cycle Flurry → Lullaby → Fortissimo → …; hold strums the last tune 2–5 times; Jackpot is gone from offers |
 
 ---
