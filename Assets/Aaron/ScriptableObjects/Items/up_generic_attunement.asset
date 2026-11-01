@@ -19,4 +19,4 @@ MonoBehaviour:
   cost: 150
   icon: {fileID: 0}
   qualityTier: 3
-  elementUpgrade: 8
+  elementUpgrade: 10

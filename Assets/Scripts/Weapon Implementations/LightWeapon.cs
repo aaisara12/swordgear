@@ -17,9 +17,10 @@ public class LightWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [Header("Tunes")]
     [Tooltip("Which tunes the harp knows this run. The roll only ever plays owned tunes.")]
     [SerializeField] private HarpRepertoire? repertoire;
-    [Tooltip("The Grand Chord: plays every owned tune at once. Rolled before, and outside, the family roll.")]
+    [Tooltip("The Grand Chord: plays every owned tune at once. Rolled before, and outside, the family roll — " +
+             "only with the Jackpot archetype (Light_Jackpot); it is not in the base kit.")]
     [SerializeField] private HarpTune? jackpot;
-    [SerializeField, Range(0f, 1f)] private float jackpotChance = 0.03f;
+    [SerializeField, Range(0f, 1f)] private float jackpotChance = 0.2f;
     [SerializeField] private float tapCooldown = 0.45f;
 
     [Header("Reveal")]
@@ -136,7 +137,8 @@ public class LightWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         }
 
         IReadOnlyList<HarpTune?> owned = repertoire.Owned;
-        HarpTune? tune = HarpTune.Roll(owned, jackpot, jackpotChance, Random.value, Random.value, Random.value);
+        HarpTune? grandChord = upgrades.Contains(UpgradeType.Light_Jackpot) ? jackpot : null;
+        HarpTune? tune = HarpTune.Roll(owned, grandChord, jackpotChance, Random.value, Random.value, Random.value);
         if (tune == null)
         {
             return false;
@@ -153,7 +155,7 @@ public class LightWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// across the strings.
     /// </summary>
     /// <remarks>
-    /// Each strum is its own full roll, jackpot included, so a Flourish is several pulls of the lever
+    /// Each strum is its own full roll (jackpot included, with the archetype), so a Flourish is several pulls of the lever
     /// for the price of holding still on the attack button, not a better version of one pull. The
     /// reveals fan out side by side so every note it played can be read.
     /// </remarks>

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad96bfb082fdbe542acbdf5d05406fd3, type: 3}
+  m_Name: arch_light_jackpot
+  m_EditorClassIdentifier: Main::Shop.ArchetypeStoreItem
+  id: elem-upgrade-Light_Jackpot
+  displayName: Jackpot
+  description: 'Archetype. Every tap has a 20% chance to play the Grand Chord: every
+    tune you own at once. Locks out Cadenza.'
+  cost: 100
+  icon: {fileID: 3286163911610860551, guid: cf9baab9faed8634d893569698daaad1, type: 3}
+  qualityTier: 3
+  elementUpgrade: 12
+  sibling: 13

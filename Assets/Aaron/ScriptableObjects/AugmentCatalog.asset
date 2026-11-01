@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _folderToLoadFrom: Assets/Aaron/ScriptableObjects/Items
   _loadedItems:
+  - {fileID: 11400000, guid: 97f7290e3b91a22449e2ffa0091fa141, type: 2}
   - {fileID: 11400000, guid: 9995b8b3e62fa994db201263938043e7, type: 2}
   - {fileID: 11400000, guid: be57cdedda7c670449b52aa33dff0ee9, type: 2}
   - {fileID: 11400000, guid: a4b71e4941a84694cb71376e62a605c4, type: 2}
@@ -58,6 +59,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5ce4183282d32cb44a41afdf183f51c6, type: 2}
   - {fileID: 11400000, guid: ff678e29c5665ca478c834ef44db1bfd, type: 2}
   - {fileID: 11400000, guid: a12c0bd215f649a459e1e74568163826, type: 2}
+  - {fileID: 11400000, guid: 32062efae62ca8845a655f9c24a0ae99, type: 2}
   - {fileID: 11400000, guid: d0de09f283b7064468fac8a1d6e3f04b, type: 2}
   - {fileID: 11400000, guid: d105aeabcf2803043984b099aed44921, type: 2}
-  - {fileID: 11400000, guid: 32062efae62ca8845a655f9c24a0ae99, type: 2}

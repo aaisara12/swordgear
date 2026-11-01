@@ -319,6 +319,22 @@ public class GearManager : InitializeableGameComponent
         return GearTileElements.TryGetElement(slotTiles[index]!.Value, out element);
     }
 
+    /// <summary>
+    /// True when the ring holds an arc for <paramref name="element"/>. True as well when there is no ring
+    /// yet, so offers made outside a run (tests, menus) aren't filtered by a loadout that doesn't exist.
+    /// </summary>
+    public static bool IsElementEquipped(Element element)
+    {
+        if (Instance == null) return true;
+
+        for (int i = 0; i < Instance.slotTiles.Count; i++)
+        {
+            if (Instance.TryGetArcElement(i, out Element equipped) && equipped == element) return true;
+        }
+
+        return false;
+    }
+
     // ---------- Flick interaction ----------
 
     /// <summary>

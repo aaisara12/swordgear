@@ -74,7 +74,7 @@ The existing upgrade path already does nearly everything:
 | Commit | Title | Committed | Editor pass | Verified in play |
 |---|---|---|---|---|
 | 00 | Add this plan to FeatureDocumentation | ✅ | n/a | n/a |
-| 01 | Archetype lock + Light **Jackpot** (Grand Chord leaves the base kit) | ☐ | ☐ | ☐ |
+| 01 | Archetype lock + Light **Jackpot** (Grand Chord leaves the base kit) | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 02 | Light **Cadenza** | ☐ | ☐ | ☐ |
 | 03 | Earth: the shot pierces | ☐ | ☐ | ☐ |
 | 04 | Earth **Gatling** | ☐ | ☐ | ☐ |
@@ -111,6 +111,7 @@ Ice's tap thrust, Wind's reflecting tap.
 | **Changes** | `LightWeapon.PlayRolledTune` passes `jackpot` to `HarpTune.Roll` only when `Light_Jackpot` is owned (null otherwise; `Roll`'s null branch is already tested). `jackpotChance` on CoreSystems goes from 0.03 to **0.08** |
 | **Fix** | Two mis-numbered existing assets: `up_elec_3` (Thunderstep) `elementUpgrade` 7→9 and `up_generic_attunement` 8→10. Today Thunderstep is tagged and counted as a Wind augment, and opening either asset in the Inspector silently rewrites it into a duplicate Wind upgrade |
 | **Verify** | 300 Elite offer rolls: Jackpot appears; after granting it, 0 appearances. Base Light never rolls the jackpot over 2k rolls; with it the rate is about 8%. EditMode suite passes |
+| **Verified** | 300 Elite rolls: Jackpot offered 76 times, then 0 once owned. 250 real `OnTap`s: 0 Grand Chords without the archetype; the roll lands 8.04% over 20k with it. Thunderstep now tags `@Lightning`, Attunement rolls its element. EditMode 104/104 |
 | **Playtest** | Fresh run: Light never plays the jackpot. Take Jackpot → "JACKPOT!" about 1 tap in 12 |
 
 ### Commit 02 — Cadenza

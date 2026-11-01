@@ -21,6 +21,10 @@ public enum UpgradeType
     Lightning_Thunderstep,        // dash while sword is out -> blink to the sword, cleave + pick it up
     Nonelemental_Attunement,      // same-element attacks deal 0 damage (both player and enemy side)
     Light_LearnTune,              // repeatable: each copy teaches the harp one random tune it doesn't know (HarpRepertoire)
+
+    // Archetypes: two per element, mutually exclusive (ArchetypeStoreItem). See FeatureDocumentation/ArchetypePlan.md.
+    Light_Jackpot,                // the Grand Chord can fire — it is not in Light's base kit
+    Light_Cadenza,                // tunes cycle in a fixed order; the charge repeats the last one
 }
 
 /// <summary>
