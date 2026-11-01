@@ -76,7 +76,7 @@ The existing upgrade path already does nearly everything:
 | 00 | Add this plan to FeatureDocumentation | ✅ | n/a | n/a |
 | 01 | Archetype lock + Light **Jackpot** (Grand Chord leaves the base kit) | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 02 | Light **Cadenza** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 03 | Earth: the shot pierces | ☐ | ☐ | ☐ |
+| 03 | Earth: the shot pierces | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 04 | Earth **Gatling** | ☐ | ☐ | ☐ |
 | 05 | Earth **Buster** | ☐ | ☐ | ☐ |
 | 06 | Fire: charge is base kit and calls meteors | ☐ | ☐ | ☐ |
@@ -136,6 +136,7 @@ Ice's tap thrust, Wind's reflecting tap.
 | **Adds** | `PlayerProjectile.EnablePierce()` (opt-in like `EnableHoming`/`EnableExplosion`, reset in `OnSpawned`): each enemy takes the shot's **direct** damage once (its own hit set, separate from `blastHits`), and the rock keeps flying. It bursts on the Arena layer, **and on timeout** when piercing (today a timed-out shot vanishes) |
 | **Changes** | `EarthWeapon.LaunchRock` enables pierce; the class comment ("all damage comes from the blast") is updated |
 | **Accepted** | An enemy by the wall can take the pierce hit and the burst. The burst share is a knob if that's too strong |
+| **Verified** | Three enemies staged 2.5 / 4.5 / 6.5 in front, a 0.8s-charged rock: each took exactly 16.8 (base 8 × 2.1), and the rock flew on to burst at the wall 35 away |
 | **Playtest** | A charged rock tears through a line of enemies and bursts on the wall behind them |
 
 ### Commit 04 — Gatling

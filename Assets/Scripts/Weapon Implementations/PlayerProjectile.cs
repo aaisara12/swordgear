@@ -4,8 +4,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Pooled player-owned projectile. Shared by Fire's homing fireball bursts and Wind's reflected darts —
-/// the prefab only needs a trigger Collider2D + Rigidbody2D; steering and lifetime are driven here.
+/// Pooled player-owned projectile. Shared by Fire's homing fireball bursts, Wind's reflected darts and
+/// Earth's piercing rock — the prefab only needs a trigger Collider2D + Rigidbody2D; steering, pierce,
+/// blast and lifetime are opt-in per shot and driven here.
 /// </summary>
 [RequireComponent(typeof(Rigidbody2D))]
 public class PlayerProjectile : MonoBehaviour, IPoolReset
@@ -55,6 +56,11 @@ public class PlayerProjectile : MonoBehaviour, IPoolReset
     private readonly HashSet<EnemyController> blastHits = new HashSet<EnemyController>();
     private static int _arenaLayer = -1;
 
+    private bool pierces;
+    private float pierceDamageMultiplier = 1f;
+    private float pierceExpiresAt;
+    private readonly HashSet<EnemyController> pierceHits = new HashSet<EnemyController>();
+
     private bool Explodes => activeExplosionRadius > 0f;
 
     // Backstop for a hit effect that neither self-destroys nor animates itself, so one can't leak per impact.
@@ -68,6 +74,9 @@ public class PlayerProjectile : MonoBehaviour, IPoolReset
         weaveTime = 0f;
         activeExplosionRadius = explosionRadius;
         blastHits.Clear();
+        pierces = false;
+        pierceDamageMultiplier = 1f;
+        pierceHits.Clear();
         trail?.Clear();
     }
 
@@ -148,6 +157,25 @@ public class PlayerProjectile : MonoBehaviour, IPoolReset
         activeExplosionRadius = Mathf.Max(0f, radius);
     }
 
+    /// <summary>
+    /// Makes this shot pass through enemies, dealing its damage (× <paramref name="directDamageMultiplier"/>)
+    /// to each one it touches, once. It stops at a wall — or at the end of its life — and bursts there if
+    /// it explodes. Call after <see cref="Launch"/>.
+    /// </summary>
+    /// <remarks>
+    /// The direct hits are separate from the blast, so an enemy pinned against the wall takes both. That
+    /// is the reward for lining a shot up through a pack.
+    /// </remarks>
+    public void EnablePierce(float directDamageMultiplier = 1f)
+    {
+        pierces = true;
+        pierceDamageMultiplier = directDamageMultiplier;
+
+        // Burst where it ends rather than vanishing: the pool's release becomes a backstop behind our own timer.
+        pierceExpiresAt = Time.time + lifetime;
+        GetComponent<PooledInstance>()?.ReleaseAfter(lifetime + 0.5f);
+    }
+
     public void EnableHoming(float turnRate)
     {
         homing = true;
@@ -157,6 +185,12 @@ public class PlayerProjectile : MonoBehaviour, IPoolReset
 
     private void FixedUpdate()
     {
+        if (pierces && Time.time >= pierceExpiresAt)
+        {
+            Detonate();
+            return;
+        }
+
         if (homing)
         {
             SteerTowardTarget();
@@ -245,6 +279,18 @@ public class PlayerProjectile : MonoBehaviour, IPoolReset
                 // EnemyProjectile treats the mirror case.
                 if (GameManager.Instance.IsAttunementBlocked(element, enemy.element))
                 {
+                    return;
+                }
+
+                if (pierces)
+                {
+                    if (pierceHits.Add(enemy))
+                    {
+                        enemy.TakeDamage(
+                            GameManager.Instance.CalculateDamage(enemy.element, element, damage * pierceDamageMultiplier),
+                            new MoveType(element, AttackKind.Ranged));
+                    }
+
                     return;
                 }
 

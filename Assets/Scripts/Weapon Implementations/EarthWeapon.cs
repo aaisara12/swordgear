@@ -18,8 +18,9 @@ using UnityEngine.Serialization;
 /// construction phase is what makes the commitment real — you pay half a second before you have a weapon.
 /// </para>
 /// <para>
-/// The shot itself is a fast, heavy rock that bursts on impact: all of its damage is the blast, so it
-/// rewards a committed shot into a group rather than precision against one target.
+/// The shot itself is a fast, heavy rock that <b>pierces</b>: it hits every enemy in its line once and
+/// bursts where it stops (a wall, or the end of its flight), so it rewards lining a committed shot up
+/// through a pack.
 /// <para>
 /// Deliberately absent: the ballista actor itself, so the construction phase currently has no visual.
 /// </para>
@@ -68,7 +69,8 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private float maxRockScale = 1.6f;
 
     [Header("Impact Blast")]
-    [Tooltip("Blast radius at zero charge. All the rock's damage comes from this, not from the direct hit.")]
+    [Tooltip("Blast radius at zero charge, where the rock stops. Enemies it passed through on the way took " +
+             "the direct hit already.")]
     [SerializeField] private float blastRadius = 1.5f;
     [Tooltip("Extra blast radius per second of charge.")]
     [SerializeField] private float blastRadiusPerSecond = 0.7f;
@@ -254,8 +256,9 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         // the mechanic the rest of Earth is built on.
         rock.Launch(Element.Earth, damage, direction, rockSpeed);
 
-        // All of the rock's damage lands as the blast, so a near miss still hits — the reward for a long
-        // hold is a wider, harder impact rather than a thinner shot that has to be aimed perfectly.
+        // Every enemy in the line takes the full hit, then the rock bursts where it stops. The burst still
+        // grows with the hold, so a long charge lands both a harder line and a wider impact.
+        rock.EnablePierce();
         rock.EnableExplosion(blast);
         AudioSystem.Play(AudioSystem.Sound.Slash_Basic);
     }
