@@ -67,6 +67,13 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private float boomerangMaxReturnSeconds = 3f;
     [SerializeField] private LayerMask boomerangBlockers = 1 << 7;
 
+    [Header("Archetype — Enlarge (Wind_Enlarge)")]
+    [SerializeField] private float enlargeDamageMultiplier = 0.6f;
+    [Tooltip("Size of the swing — hitbox, effect and parry circle — as a multiple of the plain fan's.")]
+    [SerializeField] private float enlargeSwingScale = 2f;
+    [SerializeField] private float enlargeBoomerangScale = 1.8f;
+    [SerializeField] private float enlargeBoomerangDistance = 1.5f;
+
     [Header("Wind Charges")]
     [SerializeField] private int maxWindCharges = 5;
 
@@ -152,14 +159,18 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// The boomerang: out along the facing (stopping short of walls), then back to the player. The collider
     /// is toggled at the turn so every enemy gets cut once on each leg.
     /// </summary>
-    private IEnumerator ThrowFan(Transform player, float charge)
+    private IEnumerator ThrowFan(Transform player, float charge, bool enlarge)
     {
         Vector2 direction = ((Vector2)player.up).sqrMagnitude > 0.001f ? ((Vector2)player.up).normalized : Vector2.up;
-        float distance = MeleeAugmentUtility.ScaleDistance(Mathf.Lerp(boomerangMinDistance, boomerangMaxDistance, charge));
+        float distance = MeleeAugmentUtility.ScaleDistance(Mathf.Lerp(boomerangMinDistance, boomerangMaxDistance, charge))
+                         * (enlarge ? enlargeBoomerangDistance : 1f);
+        float size = enlarge ? enlargeBoomerangScale : 1f;
+        float reflectRadiusHere = boomerangReflectRadius * size;
         Vector2 start = player.position;
         Vector2 turnPoint = MeleeAugmentUtility.ClampToWall(start, direction, distance, boomerangBlockers, 0.5f);
 
         thrownFan = PrefabPool.Instance!.Spawn(boomerangPrefab, start, Quaternion.identity);
+        thrownFan.transform.localScale *= size;
         MeleeAugmentUtility.ApplyRangeScale(thrownFan.transform);
         Collider2D fanCollider = thrownFan.GetComponent<Collider2D>();
         fanThrower = player.GetComponent<PlayerController>();
@@ -172,7 +183,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         while (thrownFan != null && Vector2.Distance(thrownFan.transform.position, turnPoint) > 0.05f)
         {
             thrownFan.transform.position = Vector2.MoveTowards(thrownFan.transform.position, turnPoint, boomerangSpeed * Time.deltaTime);
-            reflected += ReflectProjectiles(thrownFan.transform.position, direction, reflected, boomerangReflectRadius);
+            reflected += ReflectProjectiles(thrownFan.transform.position, direction, reflected, reflectRadiusHere);
             yield return null;
         }
 
@@ -191,7 +202,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         {
             Vector2 back = ((Vector2)player.position - (Vector2)thrownFan.transform.position).normalized;
             thrownFan.transform.position = Vector2.MoveTowards(thrownFan.transform.position, player.position, boomerangSpeed * Time.deltaTime);
-            reflected += ReflectProjectiles(thrownFan.transform.position, back, reflected, boomerangReflectRadius);
+            reflected += ReflectProjectiles(thrownFan.transform.position, back, reflected, reflectRadiusHere);
             returning += Time.deltaTime;
             yield return null;
         }
@@ -213,15 +224,17 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         fanThrower = null;
     }
 
-    private IEnumerator Swing(Transform player)
+    /// <summary>One swing. <paramref name="scale"/> grows the hitbox, effect and parry circle (Enlarge).</summary>
+    private IEnumerator Swing(Transform player, float scale)
     {
-        float reach = MeleeAugmentUtility.ScaleDistance(distanceFromPlayer);
+        float reach = MeleeAugmentUtility.ScaleDistance(distanceFromPlayer) * scale;
         float duration = MeleeAugmentUtility.ScaleSwingDuration(swingDuration);
         Vector3 spawnPos = player.position + player.up * reach;
 
         GameObject weaponHitbox = PrefabPool.Instance!.Spawn(weaponCollider, spawnPos, Quaternion.identity);
         Animator anim = weaponHitbox.GetComponentInChildren<Animator>();
         weaponHitbox.transform.up = player.up;
+        weaponHitbox.transform.localScale *= scale;
         MeleeAugmentUtility.ApplyRangeScale(weaponHitbox.transform);
 
         float elapsedTime = 0f;
@@ -231,6 +244,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         {
             effect = PrefabPool.Instance!.Spawn(effectObject, spawnPos, Quaternion.identity, player);
             effect.transform.up = player.up;
+            effect.transform.localScale *= scale;
             MeleeAugmentUtility.ApplyRangeScale(effect.transform);
             IAttackAnimator attackAnimator = effect.GetComponent<IAttackAnimator>();
             attackAnimator.PlayAnimation();
@@ -257,7 +271,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             // Recomputed rather than read off the hitbox: the hitbox is gone during the grace window, and
             // anchoring to the player keeps the fan held out in front of them if they walk after swinging.
             Vector2 reflectCenter = (Vector2)player.position + swingFacing * reach;
-            reflectedThisSwing += ReflectProjectiles(reflectCenter, swingFacing, reflectedThisSwing, reflectRadius);
+            reflectedThisSwing += ReflectProjectiles(reflectCenter, swingFacing, reflectedThisSwing, reflectRadius * scale);
 
             elapsedTime += Time.deltaTime;
 
@@ -352,9 +366,9 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         return Mathf.Clamp(rank * step * sign, -maxHalfAngle, maxHalfAngle);
     }
 
-    public void Strike(Transform player)
+    public void Strike(Transform player, HashSet<UpgradeType> upgrades)
     {
-        StartCoroutine(Swing(player));
+        StartCoroutine(Swing(player, upgrades.Contains(UpgradeType.Wind_Enlarge) ? enlargeSwingScale : 1f));
     }
 
     public float OnTap(Transform player, HashSet<UpgradeType> upgrades)
@@ -374,7 +388,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             ResetCharge();
             if (boomerangPrefab != null)
             {
-                boomerangRoutine = StartCoroutine(ThrowFan(player, charge));
+                boomerangRoutine = StartCoroutine(ThrowFan(player, charge, upgrades.Contains(UpgradeType.Wind_Enlarge)));
             }
 
             return meleeCooldown;
@@ -383,7 +397,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         float seekRadius = MeleeAugmentUtility.ScaleSeekRadius(attackRadius);
         if (!ActiveEnemyRegistry.TryGetNearest(player.position, seekRadius, out EnemyController nearestEnemy, out float shortestDistance))
         {
-            Strike(player);
+            Strike(player, upgrades);
             return meleeCooldown;
         }
 
@@ -392,7 +406,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         Vector2 dashPosition = (Vector2)player.position + direction * (shortestDistance * dashFactor);
         player.position = dashPosition;
-        Strike(player);
+        Strike(player, upgrades);
         return meleeCooldown;
     }
 
@@ -451,6 +465,11 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         // While the fan is out nothing else can be swinging, so its hits are the fan's.
         float multiplier = FanOut ? boomerangDamageMultiplier : 1f;
+        if (upgrades.Contains(UpgradeType.Wind_Enlarge))
+        {
+            multiplier *= enlargeDamageMultiplier;
+        }
+
         enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Wind, GameManager.Instance.GetEffectiveBaseDamage() * multiplier),
             new MoveType(Element.Wind, FanOut ? AttackKind.MeleeCharge : AttackKind.MeleeStrike));
 

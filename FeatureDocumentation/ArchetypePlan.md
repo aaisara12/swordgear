@@ -89,7 +89,7 @@ The existing upgrade path already does nearly everything:
 | 13 | Ice **Combo** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 14 | Ice **Zone** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 15 | Wind: charge — boomerang fan | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 16 | Wind **Enlarge** | ☐ | ☐ | ☐ |
+| 16 | Wind **Enlarge** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 17 | Wind **Absorb** | ☐ | ☐ | ☐ |
 | 18 | Lightning: hit intercept + **Flow** | ☐ | ☐ | ☐ |
 | 19 | Lightning **Mirage** | ☐ | ☐ | ☐ |
@@ -282,6 +282,7 @@ Ice's tap thrust, Wind's reflecting tap.
 |---|---|
 | **Adds** | `UpgradeType.Wind_Enlarge`, `Wind_Absorb`; `arch_wind_enlarge.asset` |
 | **Effect** | Damage ×0.6; swing hitbox and effect ×2; reflect radius ×2; fan ×1.8 size and ×1.5 distance. Enlarge beats Absorb if both |
+| **Verified** | Hit log on one staged enemy (seek-step off): at 3.5 the plain swing missed and the enlarged one connected; with Enlarge owned through the blob a swing dealt 9.6 against 16 plain (×0.6). The enlarged boomerang flew 11.95 at ×2.34 scale. Enlarge 42 → 0 Elite appearances once owned. A frame shows the doubled arc |
 | **Playtest** | Huge, weaker swings and a giant boomerang |
 
 ### Commit 17 — Absorb

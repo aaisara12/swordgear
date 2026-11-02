@@ -33,6 +33,8 @@ public enum UpgradeType
     Dark_Abomination,             // executions raise and feed one big brute with a void ray instead of shades
     Ice_Combo,                    // shorter, much faster pokes; the charge becomes a four-jab flurry
     Ice_Zone,                     // longer pokes; the rush is wider and shoves enemies along it
+    Wind_Enlarge,                 // weaker hits, but a huge swing, parry and boomerang
+    Wind_Absorb,                  // blocked shots aren't reflected; each block empowers the fan to echo its hits
 }
 
 /// <summary>
