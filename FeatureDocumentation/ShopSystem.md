@@ -129,6 +129,11 @@ are offered like any augment — Diamond tier — and taking one hides the other
 - **Caution:** Henry → Generate Stat Boost Augments may force every element upgrade in `Items/` to Diamond —
   archetypes already are, but re-check after running it.
 
+**Retired augments:** `Assets/Aaron/ScriptableObjects/Retired Augments/` holds element upgrades kept out of
+the pool on purpose (their effects need the sword throw, which is dead code): Ice_EmpowerMelee,
+Ice_RangedChill, Wind_Windstorm, Wind_RendingGale, Lightning_Thunderstep. The code behind them stays. To
+bring one back, move its asset into `Items/` and press Load From Folder.
+
 ---
 
 ## Augment Tuner (editor)

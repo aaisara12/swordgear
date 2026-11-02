@@ -344,9 +344,11 @@ AGENTS.md table of contents entry, this doc's status table, and a final "what to
 
 ## Known adjacent issues (not fixed here, recorded so they aren't lost)
 
-- **5 of the 10 Diamond element upgrades do nothing today**: Ice_EmpowerMelee, Ice_RangedChill,
-  Wind_Windstorm, Wind_RendingGale and Lightning_Thunderstep all hang off the dead sword throw or cleave.
-  They dilute the archetypes' odds in Diamond offers. Candidate follow-up.
+- ~~**5 of the 10 Diamond element upgrades do nothing today**~~ — **retired from the pool 2026-11-01**
+  (user's call): Ice_EmpowerMelee, Ice_RangedChill, Wind_Windstorm, Wind_RendingGale and
+  Lightning_Thunderstep all hang off the dead sword throw or cleave. Their assets moved to
+  `Assets/Aaron/ScriptableObjects/Retired Augments/` (outside the catalog's folder, so Load From Folder
+  won't pick them up) and their code is untouched, ready to reuse. Archetypes are now ~73% of Diamond cards.
 - Melee/ranged hitbox damage routes to whichever element is active when it lands
   (`PlayerHitbox` → `ElementManager`); meteors avoid it by dealing damage directly.
 - `ChainLightningProjectile` tags its damage as Ice.
@@ -422,6 +424,6 @@ Grant archetypes from the debug menu (`` ` `` in play → Grant), or take them f
 | Wind | **Enlarge**: giant weaker swings and fan · **Absorb**: block shots → "ECHO", every hit cuts twice for 4s |
 | Lightning | **Flow**: sheathe 3s → "COUNTER READY", the next hit is countered · **Mirage**: dash through a shot → two ghosts that each eat a hit |
 
-**Feel questions worth answering:** is Diamond too rare for archetypes (they compete with 5 dead element
-upgrades — see Known adjacent issues)? Is Jackpot's 8% right? Is Zone's shove (60) too strong? Does Gatling
+**Feel questions worth answering:** is Diamond too rare for archetypes (now ~73% of Diamond cards, with the
+dead element upgrades retired)? Is Jackpot's 8% right? Is Zone's shove (60) too strong? Does Gatling
 out-damage the charged rock? Does Abomination's brute read as big enough?
