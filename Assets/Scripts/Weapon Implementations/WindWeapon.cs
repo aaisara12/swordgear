@@ -74,6 +74,18 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private float enlargeBoomerangScale = 1.8f;
     [SerializeField] private float enlargeBoomerangDistance = 1.5f;
 
+    [Header("Archetype — Absorb (Wind_Absorb)")]
+    [Tooltip("Seconds each blocked shot empowers the fan for.")]
+    [SerializeField] private float absorbEmpowerSeconds = 4f;
+    [Tooltip("While empowered, every enemy the fan hits is cut again by a wind blade this long after.")]
+    [SerializeField] private float echoDelay = 0.15f;
+    [Tooltip("× base damage of each echo.")]
+    [SerializeField] private float echoDamageMultiplier = 0.6f;
+    [Tooltip("The echo's look: a ghostly variant of the slash effect, played on the enemy.")]
+    [SerializeField] private GameObject echoEffectPrefab;
+    [SerializeField] private float echoEffectLifetime = 0.4f;
+    [SerializeField] private string echoLabel = "ECHO";
+
     [Header("Wind Charges")]
     [SerializeField] private int maxWindCharges = 5;
 
@@ -109,6 +121,13 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     private Coroutine boomerangRoutine;
     private PlayerController fanThrower;
     private bool FanOut => thrownFan != null;
+
+    // Absorb: until when blocked shots keep the fan empowered (echoing its hits).
+    private float empoweredUntil;
+    private bool Empowered => Time.time < empoweredUntil;
+
+    // Over the player while the echo is live — Absorb's only state worth a callout.
+    public string ChargePhaseLabel => Empowered ? echoLabel : string.Empty;
 
     // ---- IMeleeChargeProvider ----
 
@@ -159,7 +178,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// The boomerang: out along the facing (stopping short of walls), then back to the player. The collider
     /// is toggled at the turn so every enemy gets cut once on each leg.
     /// </summary>
-    private IEnumerator ThrowFan(Transform player, float charge, bool enlarge)
+    private IEnumerator ThrowFan(Transform player, float charge, bool enlarge, bool absorb)
     {
         Vector2 direction = ((Vector2)player.up).sqrMagnitude > 0.001f ? ((Vector2)player.up).normalized : Vector2.up;
         float distance = MeleeAugmentUtility.ScaleDistance(Mathf.Lerp(boomerangMinDistance, boomerangMaxDistance, charge))
@@ -183,7 +202,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         while (thrownFan != null && Vector2.Distance(thrownFan.transform.position, turnPoint) > 0.05f)
         {
             thrownFan.transform.position = Vector2.MoveTowards(thrownFan.transform.position, turnPoint, boomerangSpeed * Time.deltaTime);
-            reflected += ReflectProjectiles(thrownFan.transform.position, direction, reflected, reflectRadiusHere);
+            reflected += ReflectProjectiles(thrownFan.transform.position, direction, reflected, reflectRadiusHere, absorb);
             yield return null;
         }
 
@@ -202,7 +221,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         {
             Vector2 back = ((Vector2)player.position - (Vector2)thrownFan.transform.position).normalized;
             thrownFan.transform.position = Vector2.MoveTowards(thrownFan.transform.position, player.position, boomerangSpeed * Time.deltaTime);
-            reflected += ReflectProjectiles(thrownFan.transform.position, back, reflected, reflectRadiusHere);
+            reflected += ReflectProjectiles(thrownFan.transform.position, back, reflected, reflectRadiusHere, absorb);
             returning += Time.deltaTime;
             yield return null;
         }
@@ -224,8 +243,11 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         fanThrower = null;
     }
 
-    /// <summary>One swing. <paramref name="scale"/> grows the hitbox, effect and parry circle (Enlarge).</summary>
-    private IEnumerator Swing(Transform player, float scale)
+    /// <summary>
+    /// One swing. <paramref name="scale"/> grows the hitbox, effect and parry circle (Enlarge);
+    /// <paramref name="absorb"/> blocks shots instead of reflecting them (Absorb).
+    /// </summary>
+    private IEnumerator Swing(Transform player, float scale, bool absorb)
     {
         float reach = MeleeAugmentUtility.ScaleDistance(distanceFromPlayer) * scale;
         float duration = MeleeAugmentUtility.ScaleSwingDuration(swingDuration);
@@ -271,7 +293,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             // Recomputed rather than read off the hitbox: the hitbox is gone during the grace window, and
             // anchoring to the player keeps the fan held out in front of them if they walk after swinging.
             Vector2 reflectCenter = (Vector2)player.position + swingFacing * reach;
-            reflectedThisSwing += ReflectProjectiles(reflectCenter, swingFacing, reflectedThisSwing, reflectRadius * scale);
+            reflectedThisSwing += ReflectProjectiles(reflectCenter, swingFacing, reflectedThisSwing, reflectRadius * scale, absorb);
 
             elapsedTime += Time.deltaTime;
 
@@ -305,10 +327,11 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// <summary>
     /// Consumes every enemy projectile inside the fan and replaces each with a wind dart launched along the
     /// swing direction. Returns how many were reflected so the caller can keep fanning subsequent darts out.
+    /// With <paramref name="absorb"/> the shots are only blocked — no darts — and each block empowers the fan.
     /// </summary>
-    private int ReflectProjectiles(Vector2 center, Vector2 facing, int alreadyReflected, float radius)
+    private int ReflectProjectiles(Vector2 center, Vector2 facing, int alreadyReflected, float radius, bool absorb)
     {
-        if (windDartPrefab == null)
+        if (windDartPrefab == null && !absorb)
         {
             return 0;
         }
@@ -324,7 +347,15 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             EnemyProjectile incoming = hit.GetComponentInParent<EnemyProjectile>();
             if (incoming == null) continue;
 
-            SpawnWindDart(incoming.transform.position, facing, alreadyReflected + reflected);
+            if (absorb)
+            {
+                empoweredUntil = Time.time + absorbEmpowerSeconds;
+            }
+            else
+            {
+                SpawnWindDart(incoming.transform.position, facing, alreadyReflected + reflected);
+            }
+
             PrefabPool.Instance!.Release(incoming.gameObject);
             reflected++;
         }
@@ -368,7 +399,34 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
     public void Strike(Transform player, HashSet<UpgradeType> upgrades)
     {
-        StartCoroutine(Swing(player, upgrades.Contains(UpgradeType.Wind_Enlarge) ? enlargeSwingScale : 1f));
+        bool enlarge = upgrades.Contains(UpgradeType.Wind_Enlarge);
+        StartCoroutine(Swing(player, enlarge ? enlargeSwingScale : 1f, Absorbs(upgrades)));
+    }
+
+    // Enlarge wins if both archetypes are somehow owned.
+    private static bool Absorbs(HashSet<UpgradeType> upgrades) =>
+        upgrades.Contains(UpgradeType.Wind_Absorb) && !upgrades.Contains(UpgradeType.Wind_Enlarge);
+
+    /// <summary>Absorb's echo: a wind blade cuts the enemy again a beat after the fan did.</summary>
+    private IEnumerator Echo(EnemyController enemy)
+    {
+        yield return new WaitForSeconds(echoDelay);
+
+        if (enemy == null || !enemy.gameObject.activeInHierarchy || GameManager.Instance == null)
+        {
+            yield break;
+        }
+
+        if (echoEffectPrefab != null)
+        {
+            GameObject effect = PrefabPool.Instance!.Spawn(echoEffectPrefab, enemy.transform.position, Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
+            effect.GetComponent<IAttackAnimator>()?.PlayAnimation();
+            effect.GetComponent<PooledInstance>()?.ReleaseAfter(echoEffectLifetime);
+        }
+
+        // Straight to the enemy, not back through OnMeleeHit, so an echo never echoes.
+        enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Wind, GameManager.Instance.GetEffectiveBaseDamage() * echoDamageMultiplier),
+            new MoveType(Element.Wind, AttackKind.MeleeStrike));
     }
 
     public float OnTap(Transform player, HashSet<UpgradeType> upgrades)
@@ -388,7 +446,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             ResetCharge();
             if (boomerangPrefab != null)
             {
-                boomerangRoutine = StartCoroutine(ThrowFan(player, charge, upgrades.Contains(UpgradeType.Wind_Enlarge)));
+                boomerangRoutine = StartCoroutine(ThrowFan(player, charge, upgrades.Contains(UpgradeType.Wind_Enlarge), Absorbs(upgrades)));
             }
 
             return meleeCooldown;
@@ -413,6 +471,7 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     public void OnBuffEnd(Transform player, SwordProjectile sword, HashSet<UpgradeType> upgrades)
     {
         windCharges = 0;
+        empoweredUntil = 0f;
         ResetCharge();
 
         // Switching away snaps the fan back rather than leaving it hanging in the air.
@@ -472,6 +531,12 @@ public class WindWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Wind, GameManager.Instance.GetEffectiveBaseDamage() * multiplier),
             new MoveType(Element.Wind, FanOut ? AttackKind.MeleeCharge : AttackKind.MeleeStrike));
+
+        // One path for the swing and the thrown fan alike.
+        if (Empowered && Absorbs(upgrades))
+        {
+            StartCoroutine(Echo(enemy));
+        }
 
         if (upgrades.Contains(UpgradeType.Wind_Windstorm))
         {

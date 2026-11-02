@@ -450,6 +450,16 @@ MonoBehaviour:
   boomerangBlockers:
     serializedVersion: 2
     m_Bits: 128
+  enlargeDamageMultiplier: 0.6
+  enlargeSwingScale: 2
+  enlargeBoomerangScale: 1.8
+  enlargeBoomerangDistance: 1.5
+  absorbEmpowerSeconds: 4
+  echoDelay: 0.15
+  echoDamageMultiplier: 0.6
+  echoEffectPrefab: {fileID: 2253122470172361171, guid: 8fe5e210193850341bfb9e40fe4e696f, type: 3}
+  echoEffectLifetime: 0.4
+  echoLabel: ECHO
   maxWindCharges: 2
   wispEffectPrefab: {fileID: 5943037512361198043, guid: abe8edd0a5ccac14885160cd4de1d301, type: 3}
   wispBaseRadius: 1.5

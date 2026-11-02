@@ -90,7 +90,7 @@ The existing upgrade path already does nearly everything:
 | 14 | Ice **Zone** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 15 | Wind: charge — boomerang fan | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 16 | Wind **Enlarge** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 17 | Wind **Absorb** | ☐ | ☐ | ☐ |
+| 17 | Wind **Absorb** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 18 | Lightning: hit intercept + **Flow** | ☐ | ☐ | ☐ |
 | 19 | Lightning **Mirage** | ☐ | ☐ | ☐ |
 | 20 | Docs + final playtest list | ☐ | n/a | n/a |
@@ -291,6 +291,8 @@ Ice's tap thrust, Wind's reflecting tap.
 |---|---|
 | **Adds** | `arch_wind_absorb.asset`; ghost variant of `WindSlashEffect` |
 | **Effect** | `ReflectProjectiles` gets an `absorb` flag: shots are destroyed with no darts, and each block refreshes `empoweredUntil` to 4s. While empowered, every enemy hit by the swing **or** the fan is struck again 0.15s later by a wind-blade echo (ghost slash at the enemy, 0.6×). One path covers tap and charge. Over the player: "ECHO" while empowered (phase label) |
+| **Built** | `Prefabs/Wind/WindEchoEffect.prefab`: a variant of WindSlashEffect at ×0.75 with every particle system washed pale and at 55% alpha |
+| **Verified** | Absorb owned through the blob; an enemy arrow spawned in the fan: the swing consumed it, spawned no dart (0 → 0) and the phase label read "ECHO". The next swing on a staged enemy logged 16 then an echo of 9.6 (×0.6) 0.15s later |
 | **Playtest** | Block shots → "ECHO" over you; for 4s every hit lands a ghostly second cut |
 
 ---
