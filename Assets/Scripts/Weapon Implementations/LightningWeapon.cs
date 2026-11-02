@@ -43,6 +43,18 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
     [SerializeField] private float empoweredDuration = 5f;
     [Tooltip("Attack-speed multiplier while empowered. Shortens both the swing and the cooldown.")]
     [SerializeField] private float empoweredAttackSpeedMultiplier = 2f;
+    [Tooltip("Layers the iaido dash stops short of (the arena walls), so it can't end inside one.")]
+    [SerializeField] private LayerMask iaidoBlockers = 1 << 7;
+    [SerializeField] private float iaidoWallMargin = 0.5f;
+
+    [Header("Archetype — Flow (Lightning_Flow)")]
+    [Tooltip("Seconds sheathed before the next hit is countered automatically.")]
+    [SerializeField] private float flowPrimeSeconds = 3f;
+    [SerializeField] private string flowReadyLabel = "COUNTER READY";
+    [Tooltip("I-frames granted the instant an automatic counter fires, covering the rest of a volley.")]
+    [SerializeField] private float counterIFrames = 0.6f;
+    [Tooltip("How far an automatic counter looks for an enemy to dash at.")]
+    [SerializeField] private float counterSeekRadius = 8f;
 
     [Header("Aim")]
     [Tooltip("How far the aim snaps onto an enemy. Covers the 3.5 attack radius plus the 4.5 iaido dash used to close.")]
@@ -63,15 +75,27 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
 
     public bool IsEmpowered => Time.time < empoweredUntil;
 
+    // Flow: when the current sheathe began, and whether Flow was owned when it did.
+    private float sheathedAt;
+    private bool flowSheathe;
+    private bool FlowPrimed => isSheathed && flowSheathe && Time.time - sheathedAt >= flowPrimeSeconds;
+
     // IMeleeChargeProvider — the sheathe is binary rather than a ramp, so it reports a full ring the moment
     // it engages. That gives the existing charge indicators a "blade is sheathed, release to strike" tell.
+    // With Flow the ring fills over the priming time instead, and pulses at max once a counter is ready.
     public bool IsCharging => isSheathed;
-    public float ChargeProgress => isSheathed ? 1f : 0f;
-    public bool IsMaxCharge => isSheathed;
+    public float ChargeProgress =>
+        !isSheathed ? 0f
+        : flowSheathe && flowPrimeSeconds > 0f ? Mathf.Clamp01((Time.time - sheathedAt) / flowPrimeSeconds)
+        : 1f;
+    public bool IsMaxCharge => flowSheathe ? FlowPrimed : isSheathed;
     public bool CanShowChargeIndicator(HashSet<UpgradeType> upgrades, PlayerController player) => player.IsMeleeReady;
+
+    public string ChargePhaseLabel => FlowPrimed ? flowReadyLabel : string.Empty;
 
     public void OnCharge(Transform player, HashSet<UpgradeType> upgrades, bool cancel = false)
     {
+        flowSheathe = !cancel && upgrades.Contains(UpgradeType.Lightning_Flow);
         SetSheathed(player, !cancel);
     }
 
@@ -83,7 +107,41 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
         }
 
         isSheathed = sheathed;
+        sheathedAt = Time.time;
         player.GetComponent<PlayerController>()?.SetWeaponVisible(!sheathed);
+    }
+
+    /// <summary>
+    /// Archetype counters (see <see cref="IElementalWeapon.TryInterceptHit"/>): Flow negates a hit taken while
+    /// primed and answers it with an iaido dash at the nearest enemy.
+    /// </summary>
+    public bool TryInterceptHit(PlayerController player, HashSet<UpgradeType> upgrades)
+    {
+        if (player == null || !FlowPrimed)
+        {
+            return false;
+        }
+
+        AutoCounter(player);
+        return true;
+    }
+
+    /// <summary>
+    /// Dodges a hit and strikes back: i-frames first (the rest of a volley must not land), then an iaido
+    /// dash at the nearest enemy, empowering the blade like a dodged attack does.
+    /// </summary>
+    private void AutoCounter(PlayerController player)
+    {
+        player.GrantIFrames(counterIFrames);
+        SetSheathed(player.transform, false);
+
+        if (ActiveEnemyRegistry.TryGetNearestDirection(player.transform.position, counterSeekRadius, out Vector2 toward))
+        {
+            player.transform.up = toward;
+        }
+
+        StartCoroutine(IaidoDash(player.transform));
+        GrantEmpowered();
     }
 
     private IEnumerator Swing(Transform player, float speedMultiplier = 1f)
@@ -285,7 +343,7 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
         lightningActive = true;
 
         Vector2 startPos = player.position;
-        Vector2 dest = startPos + (Vector2)player.up * distance;
+        Vector2 dest = MeleeAugmentUtility.ClampToWall(startPos, player.up, distance, iaidoBlockers, iaidoWallMargin);
 
         float elapsed = 0f;
         while (elapsed < duration)

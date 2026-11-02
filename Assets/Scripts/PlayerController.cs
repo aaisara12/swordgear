@@ -527,6 +527,7 @@ public class PlayerController : PlayerGameplayPawn
     {
         if (PlayerGameplayManager.Instance?.IsDefeated == true) return;
         if (IsInvincible) return;
+        if (ElementManager.Instance != null && ElementManager.Instance.TryInterceptHit(this)) return;
         _iFrameRemaining = iFrameDuration;
         PlayDamageEffect();
         RegisterDamage(damage);

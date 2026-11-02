@@ -91,7 +91,7 @@ The existing upgrade path already does nearly everything:
 | 15 | Wind: charge — boomerang fan | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 16 | Wind **Enlarge** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 17 | Wind **Absorb** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 18 | Lightning: hit intercept + **Flow** | ☐ | ☐ | ☐ |
+| 18 | Lightning: hit intercept + **Flow** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 19 | Lightning **Mirage** | ☐ | ☐ | ☐ |
 | 20 | Docs + final playtest list | ☐ | n/a | n/a |
 
@@ -306,6 +306,7 @@ Ice's tap thrust, Wind's reflecting tap.
 | **Adds** | `IElementalWeapon.TryInterceptHit(PlayerController, HashSet<UpgradeType>) => false` (default member, mirrors `TryOverrideDash`), forwarded by `ElementManager` to the **active** weapon. `PlayerController.TakeDamage` calls it after the invincibility check; returning true negates the hit. The weapon grants i-frames before returning true, so one shotgun volley can't drain several charges in a frame. Enums `Lightning_Mirage`, `Lightning_Flow`; `arch_lightning_flow.asset` |
 | **Fix** | The iaido destination uses `ClampToWall` (today it can end inside a wall; auto-counters would make that common) |
 | **Flow** | Sheathed for 3s → primed: `ChargeProgress` fills over those 3s and the existing indicator pulses at max; phase label "COUNTER READY". A hit while primed is negated: face the nearest enemy, iaido dash, Empowered. No new prefab |
+| **Verified** | Flow owned through the blob, i-frames cleared, real `PlayerController.TakeDamage` calls: 1s into the sheathe the ring read 0.33, no label, and a hit landed (184.4 → 179.4). At 3.3s the ring was full and pulsing, "COUNTER READY" showed, and two hits in the same frame were both negated (179.4 → 179.4); the player dashed 4.26 straight at the staged enemy (which took the iaido hit), came out unsheathed and Empowered |
 | **Playtest** | Hold Lightning 3s → "COUNTER READY"; take a hit → you vanish into a counter-slash instead |
 
 ### Commit 19 — Mirage

@@ -35,6 +35,8 @@ public enum UpgradeType
     Ice_Zone,                     // longer pokes; the rush is wider and shoves enemies along it
     Wind_Enlarge,                 // weaker hits, but a huge swing, parry and boomerang
     Wind_Absorb,                  // blocked shots aren't reflected; each block empowers the fan to echo its hits
+    Lightning_Mirage,             // a successful counter leaves two mirror images; each one eats a hit and counters
+    Lightning_Flow,               // sheathed for a few seconds, the next hit is countered automatically
 }
 
 /// <summary>
@@ -106,6 +108,17 @@ public interface IElementalWeapon
     /// so an override is automatically gated to that imbue. Default: no override.
     /// </summary>
     public bool TryOverrideDash(PlayerController player, HashSet<UpgradeType> upgrades) => false;
+
+    /// <summary>
+    /// The player is about to take a hit. Return true to negate it entirely (no damage, no streak bust) —
+    /// e.g. Lightning's automatic counters. Only the ACTIVE element's weapon is asked, so an intercept is
+    /// gated to that imbue like <see cref="TryOverrideDash"/>.
+    /// </summary>
+    /// <remarks>
+    /// An implementation that returns true must grant i-frames before it does: a shotgun volley lands
+    /// several hits in one frame, and each would otherwise spend another charge of whatever negated the first.
+    /// </remarks>
+    public bool TryInterceptHit(PlayerController player, HashSet<UpgradeType> upgrades) => false;
 
     // ---- Ranged: dormant while the sword throw is the ultimate, deliberately kept ----
 
@@ -309,6 +322,13 @@ public class ElementManager : InitializeableGameComponent
     {
         if (activeWeapon == null) return false;
         return activeWeapon.TryOverrideDash(player, currentUpgrades);
+    }
+
+    /// <summary>Asks the ACTIVE element's weapon whether it negates an incoming hit; true if it did.</summary>
+    public bool TryInterceptHit(PlayerController player)
+    {
+        if (activeWeapon == null) return false;
+        return activeWeapon.TryInterceptHit(player, currentUpgrades);
     }
 
     public void OnRangedFlight(Transform player, SwordProjectile sword)
