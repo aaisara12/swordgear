@@ -46,6 +46,7 @@ New game code belongs in **`Assets/Aaron/Scripts/`** or **`Assets/Scripts/`** de
 | Player Gameplay (pawn, health, behaviours) | [FeatureDocumentation/PlayerGameplay.md](FeatureDocumentation/PlayerGameplay.md) |
 | Stat Modifiers & Augment Stacking | [FeatureDocumentation/StatModifiers.md](FeatureDocumentation/StatModifiers.md) |
 | Element System | [FeatureDocumentation/ElementSystem.md](FeatureDocumentation/ElementSystem.md) |
+| **Archetypes** (two per element, sibling-locked augments; per-element tap/charge) | [FeatureDocumentation/ArchetypePlan.md](FeatureDocumentation/ArchetypePlan.md) |
 | Combo System & Scoring | [FeatureDocumentation/ComboSystem.md](FeatureDocumentation/ComboSystem.md) |
 | Enemy System | [FeatureDocumentation/EnemySystem.md](FeatureDocumentation/EnemySystem.md) |
 | **Map / Run System** (branching node map; replaces rounds) | [FeatureDocumentation/MapRunSystem.md](FeatureDocumentation/MapRunSystem.md) |

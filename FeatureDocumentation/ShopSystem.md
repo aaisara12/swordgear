@@ -108,6 +108,29 @@ Card shader effects use **`Time.unscaledTime`** so rim glow, flare, and sweep ke
 
 ---
 
+## Archetypes (one per element, sibling locked)
+
+Each core element has two **archetype** augments that reshape its weapon (list in ElementSystem.md). They
+are offered like any augment — Diamond tier — and taking one hides the other for the rest of the run.
+
+- **Asset:** `ArchetypeStoreItem` (`Assets/Aaron/Scripts/ShopSystem/ArchetypeStoreItem.cs`), an
+  `ElementUpgradeLoadableStoreItem` with one extra field, `sibling`. Assets live in
+  `Assets/Aaron/ScriptableObjects/Items/Archetypes/arch_<element>_<name>.asset` with id
+  `elem-upgrade-<Element>_<Name>`.
+- **The lock** is `IsOfferable` (honoured by `GetRandomItemsForExactTier`):
+  `GearManager.IsElementEquipped(element) && !owned(self) && !owned(sibling)`, where owned is
+  `ElementManager.HasUpgrade`. Ownership comes from the inventory, so a new run lifts it with no extra state.
+- **Effect:** a plain `upgrades.Contains(UpgradeType.<Element>_<Name>)` branch in the element's weapon. If
+  both siblings are somehow owned (debug menu), each weapon applies a fixed priority.
+- **Adding one:** append the `UpgradeType` (never insert — it's serialized by index), create the asset
+  (the custom inspector skips subclasses, so fill `id` by hand), press **Load From Folder** on
+  `AugmentCatalog.asset`. That also lists it in the debug menu (`` ` `` in play), which grants it directly
+  and ignores the lock.
+- **Caution:** Henry → Generate Stat Boost Augments may force every element upgrade in `Items/` to Diamond —
+  archetypes already are, but re-check after running it.
+
+---
+
 ## Augment Tuner (editor)
 
 | Section | Purpose |

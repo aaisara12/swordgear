@@ -66,4 +66,23 @@ The gear flick (`GearManager.TryGrantElementFromDirection`) and the legacy Embue
 
 ## Weapon Implementations
 
-Located in `Assets/Scripts/Weapon Implementations/`. Each weapon (`FireWeapon`, `IceWeapon`, `LightningWeapon`, `PhysicalWeapon`) applies element-specific effects on hit (e.g., `GameManager.AddEffect` for status effects).
+Located in `Assets/Scripts/Weapon Implementations/`, one `<Element>Weapon` each, all implementing
+`IElementalWeapon` (tap, hold, release — a release arrives as `OnTap`, told apart by the weapon's own
+charging state). Optional capabilities: `IMeleeChargeProvider` (charge indicator), `IAimLockProvider`
+(root + movement stick aims), and the default members `ChargePhaseLabel` (text over the player),
+`TryOverrideDash` and `TryInterceptHit` (negate an incoming hit — asked of the active weapon only).
+
+| Element | Tap | Charge | Archetypes (one per run, see below) |
+|---|---|---|---|
+| Fire — spellblade | weak sweep + 3 homing fireballs | 1 / 3 / 5 meteors onto the nearest enemy | **Beams** (flame jets instead) · **Cluster** (fireballs split, meteors chased by blasts) |
+| Ice — spear | slow long thrust, chills | rush spear-first down the facing | **Combo** (short fast pokes, 4-jab charge) · **Zone** (long pokes, wide shoving rush) |
+| Lightning — katana | 2-hit combo | sheathe; release iaido-dashes, dashing through an attack empowers | **Mirage** (counter → 2 images that eat hits) · **Flow** (sheathed 3s → auto-counter) |
+| Wind — fan | swing that reflects shots as darts | boomerang fan, out and back | **Enlarge** (huge, weaker) · **Absorb** (block shots → echo hits) |
+| Earth — ballista | none (by design) | root, build, charge a piercing rock | **Gatling** (accelerating rock stream) · **Buster** (bigger rock, ×2 on its line) |
+| Dark — scythe | arc swing | blink + circle cut | **Horde** (shades raise shades) · **Abomination** (one brute with a void ray) |
+| Light — harp | a random tune | strum 2–5 tunes | **Jackpot** (the Grand Chord can fire, 8%) · **Cadenza** (tunes cycle; charge repeats the last) |
+
+Archetypes are ordinary `UpgradeType`s that the weapon branches on (`upgrades.Contains(...)`); taking
+one hides its sibling (see ShopSystem.md → Archetypes). Shared pieces: `BeamStrike` (instant ray, Fire +
+the Dark brute), `PlayerProjectile.EnablePierce` / `SetOnImpact`, `MeleeAugmentUtility.ClampToWall`.
+Full design and per-commit verification: [ArchetypePlan.md](ArchetypePlan.md).

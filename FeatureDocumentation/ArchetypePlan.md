@@ -93,7 +93,7 @@ The existing upgrade path already does nearly everything:
 | 17 | Wind **Absorb** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 18 | Lightning: hit intercept + **Flow** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 19 | Lightning **Mirage** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 20 | Docs + final playtest list | ☐ | n/a | n/a |
+| 20 | Docs + final playtest list | ✅ | n/a | n/a |
 
 Already matching the doc, so no change: Light's tap and charge, Dark's arc swing and blink-circle,
 Lightning's tap and sheathe-iaido counter, Earth's rooted aim, Fire's tap (weak sweep + homing fireballs),
@@ -338,9 +338,9 @@ AGENTS.md table of contents entry, this doc's status table, and a final "what to
 6. Existing element augments stay. Exception: `Fire_ChargeMelee` is retired, because the charge is now
    base kit.
 7. Archetypes count toward their element's ultimate through the ledger (automatic).
-8. **No new EditMode tests.** The lock is a one-line predicate over singletons, and asset correctness is
-   checked through MCP (per the no-prefab-pinning rule). The existing suite runs after every shop or
-   augment change.
+8. **One new EditMode test only**, for logic: Cadenza's cycle (`HarpTune.NextInCycle`, in `HarpRollTest`).
+   The lock is a one-line predicate over singletons, and asset correctness is checked through MCP (per the
+   no-prefab-pinning rule). The suite (105) ran after every shop or augment change.
 
 ## Known adjacent issues (not fixed here, recorded so they aren't lost)
 
@@ -354,6 +354,12 @@ AGENTS.md table of contents entry, this doc's status table, and a final "what to
 - Enemy melee has no discrete hitbox, so the iaido can't counter it.
 - Both siblings can show in the same offer (harmless: one pick). The debug menu can grant both (fixed
   priority handles it).
+- **Archetype icons are stand-ins.** Fire, Ice, Lightning and Wind reuse their existing element-upgrade
+  icons, Light uses tune glyphs (Grand Chord, Flurry), Dark uses the melee enemy sprite and Earth a plain
+  circle. Art pass wanted.
+- Shades (and now the brute) aren't cleaned up between nodes — existing behaviour, they just drain out.
+- Element hits route to the element active *when they land*: a fan or meteor in the air at a swap — the
+  fan is snapped back on swap, meteors deal damage directly, so neither is affected.
 
 ## Verification (every commit, through Unity MCP)
 
@@ -389,3 +395,33 @@ AGENTS.md table of contents entry, this doc's status table, and a final "what to
 | 17 | Absorb: block → "ECHO", second cuts |
 | 18 | Flow: sheathe 3s → auto-counter a hit |
 | 19 | Mirage: counter → two ghosts that eat hits |
+
+---
+
+## Final playtest list (what to try, in one sitting)
+
+Grant archetypes from the debug menu (`` ` `` in play → Grant), or take them from Diamond offers.
+
+**Base kit (no augments) — every element should feel finished**
+- **Fire:** hold → release: 1 / 3 / 5 target circles fill up round the nearest enemy and explode. No augment needed any more.
+- **Ice:** hold → release: rush spear-first through a line. A held press no longer thrusts on release.
+- **Wind:** hold → release: the fan flies out and back; you can't swing until it returns.
+- **Earth:** a charged rock now **pierces** the whole line, then bursts on the wall.
+- **Dark:** circle-cut kills now raise shades too.
+- **Light:** the Grand Chord no longer happens without Jackpot.
+- **Lightning:** dashing *straight through* a shot now empowers reliably (it used to miss head-on).
+
+**Archetypes** — take one, check its sibling never shows up again that run
+| Element | Try this |
+|---|---|
+| Light | **Jackpot**: "JACKPOT!" ~1 tap in 12 · **Cadenza**: taps cycle in order, hold repeats the last tune |
+| Earth | **Gatling**: hold → accelerating rock stream · **Buster**: huge rock, double damage on its line |
+| Fire | **Beams**: tap ray, charged fat beam · **Cluster**: fireballs pop into sparks, meteors chased by small blasts |
+| Dark | **Horde**: shades raise shades (max 6) · **Abomination**: one big brute with a purple ray, heals on your kills |
+| Ice | **Combo**: short fast pokes, four-jab charge · **Zone**: long pokes, the rush throws enemies down the lane |
+| Wind | **Enlarge**: giant weaker swings and fan · **Absorb**: block shots → "ECHO", every hit cuts twice for 4s |
+| Lightning | **Flow**: sheathe 3s → "COUNTER READY", the next hit is countered · **Mirage**: dash through a shot → two ghosts that each eat a hit |
+
+**Feel questions worth answering:** is Diamond too rare for archetypes (they compete with 5 dead element
+upgrades — see Known adjacent issues)? Is Jackpot's 8% right? Is Zone's shove (60) too strong? Does Gatling
+out-damage the charged rock? Does Abomination's brute read as big enough?
