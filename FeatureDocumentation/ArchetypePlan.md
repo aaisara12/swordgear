@@ -92,7 +92,7 @@ The existing upgrade path already does nearly everything:
 | 16 | Wind **Enlarge** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 17 | Wind **Absorb** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 18 | Lightning: hit intercept + **Flow** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 19 | Lightning **Mirage** | ☐ | ☐ | ☐ |
+| 19 | Lightning **Mirage** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 20 | Docs + final playtest list | ☐ | n/a | n/a |
 
 Already matching the doc, so no change: Light's tap and charge, Dark's arc swing and blink-circle,
@@ -315,6 +315,9 @@ Ice's tap thrust, Wind's reflecting tap.
 |---|---|
 | **Adds** | `arch_lightning_mirage.asset`; `MirageImages.prefab` (two ghost silhouettes either side of the player, shimmer clip), worn like the harp auras (follows position, not the player's attack rotation). Each ghost hides as it's spent; label "MIRAGE ×2" |
 | **Effect** | A successful counter (passing through an attack during the iaido) sets images to 2. A hit with images left spends one: negated, 0.6s i-frames, face the nearest enemy, iaido dash. Reset in `OnBuffStart`/`OnBuffEnd`. Mirage beats Flow if both |
+| **Built** | `Prefabs/Lightning/MirageImages.prefab`: two pale, see-through copies of the player sprite either side (each with the player's own `SpriteAligner`, so they stay upright as the player turns), `Animations/Mirage/Mirage_Shimmer` 0.6s alternating-alpha loop |
+| **Fix** | The dodge that empowers the iaido never saw a shot met head-on: the dash slash is tagged ProjectileBlocking, so it destroyed anything on the line before the end-point check ran. The check is now swept — the whole path once at the start, then each frame's stretch. Head-on dodges empower now, which also makes the base kit's dodge reward reliable |
+| **Verified** | Mirage 44 / Flow 32 appearances in 300 Elite rolls, then 0 / 0 after taking Mirage. Dashing past shots: images 2, "MIRAGE ×2" and both ghosts on screen (frame captured); three real hits then: negated + counter-dash (4.5), negated + counter-dash (4.2), landed (177 → 172), visual released. Head-on through a live shot: images 2 on 2 of 2 attempts; an empty dash grants none, and without Mirage a dodge empowers but leaves no images |
 | **Playtest** | Dash through a shot → two ghosts appear; your next two hits are dodged with automatic counter-slashes |
 
 ### Commit 20 — Docs + final playtest list

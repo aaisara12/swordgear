@@ -56,6 +56,13 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
     [Tooltip("How far an automatic counter looks for an enemy to dash at.")]
     [SerializeField] private float counterSeekRadius = 8f;
 
+    [Header("Archetype — Mirage (Lightning_Mirage)")]
+    [Tooltip("Mirror images a successful counter (dashing through an attack) leaves behind.")]
+    [SerializeField] private int mirageImages = 2;
+    [Tooltip("Worn on the player: one child per image, hidden as each is spent. Its shimmer is its own clip.")]
+    [SerializeField] private GameObject mirageImagesPrefab;
+    [SerializeField] private string mirageLabelFormat = "MIRAGE ×{0}";
+
     [Header("Aim")]
     [Tooltip("How far the aim snaps onto an enemy. Covers the 3.5 attack radius plus the 4.5 iaido dash used to close.")]
     [SerializeField] private float autoAimRadius = 5f;
@@ -71,7 +78,6 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
     private bool isSheathed;
     private bool iaidoDashActive;
     private float empoweredUntil = -1f;
-    private readonly Collider2D[] _dodgeScanBuffer = new Collider2D[12];
 
     public bool IsEmpowered => Time.time < empoweredUntil;
 
@@ -91,7 +97,14 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
     public bool IsMaxCharge => flowSheathe ? FlowPrimed : isSheathed;
     public bool CanShowChargeIndicator(HashSet<UpgradeType> upgrades, PlayerController player) => player.IsMeleeReady;
 
-    public string ChargePhaseLabel => FlowPrimed ? flowReadyLabel : string.Empty;
+    // Mirage: images left, and the worn visual showing them.
+    private int imagesLeft;
+    private GameObject wornImages;
+
+    public string ChargePhaseLabel =>
+        FlowPrimed ? flowReadyLabel
+        : imagesLeft > 0 ? string.Format(mirageLabelFormat, imagesLeft)
+        : string.Empty;
 
     public void OnCharge(Transform player, HashSet<UpgradeType> upgrades, bool cancel = false)
     {
@@ -112,18 +125,66 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
     }
 
     /// <summary>
-    /// Archetype counters (see <see cref="IElementalWeapon.TryInterceptHit"/>): Flow negates a hit taken while
-    /// primed and answers it with an iaido dash at the nearest enemy.
+    /// Archetype counters (see <see cref="IElementalWeapon.TryInterceptHit"/>): a Mirage image, else a primed
+    /// Flow, negates the hit and answers it with an iaido dash at the nearest enemy.
     /// </summary>
     public bool TryInterceptHit(PlayerController player, HashSet<UpgradeType> upgrades)
     {
-        if (player == null || !FlowPrimed)
+        if (player == null)
         {
             return false;
         }
 
-        AutoCounter(player);
-        return true;
+        if (imagesLeft > 0)
+        {
+            SetImages(player.transform, imagesLeft - 1);
+            AutoCounter(player);
+            return true;
+        }
+
+        if (FlowPrimed)
+        {
+            AutoCounter(player);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Sets how many mirror images are left, wearing the visual while any are.</summary>
+    private void SetImages(Transform player, int count)
+    {
+        imagesLeft = Mathf.Max(0, count);
+
+        // The pool can take it back on its own (a scene change releases everything); don't hold a stale one.
+        if (wornImages != null && !wornImages.activeSelf)
+        {
+            wornImages = null;
+        }
+
+        if (imagesLeft == 0)
+        {
+            if (wornImages != null)
+            {
+                PrefabPool.Instance!.Release(wornImages);
+                wornImages = null;
+            }
+
+            return;
+        }
+
+        if (wornImages == null && mirageImagesPrefab != null && player != null)
+        {
+            wornImages = PrefabPool.Instance!.Spawn(mirageImagesPrefab, player.position, Quaternion.identity, player);
+        }
+
+        if (wornImages != null)
+        {
+            for (int i = 0; i < wornImages.transform.childCount; i++)
+            {
+                wornImages.transform.GetChild(i).gameObject.SetActive(i < imagesLeft);
+            }
+        }
     }
 
     /// <summary>
@@ -140,7 +201,8 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
             player.transform.up = toward;
         }
 
-        StartCoroutine(IaidoDash(player.transform));
+        // An automatic counter never refills Mirage's images: only a dash the player threw does.
+        StartCoroutine(IaidoDash(player.transform, grantsImages: false));
         GrantEmpowered();
     }
 
@@ -269,7 +331,7 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
         if (isSheathed)
         {
             SetSheathed(player, false);
-            StartCoroutine(IaidoDash(player));
+            StartCoroutine(IaidoDash(player, grantsImages: upgrades.Contains(UpgradeType.Lightning_Mirage)));
             return iaidoCooldown;
         }
 
@@ -316,7 +378,8 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
     /// Iaido: carry the player forward behind a persistent hitbox, with i-frames for the whole ride. Each
     /// frame we look for an enemy attack overlapping the player — passing through one empowers the blade.
     /// </summary>
-    private IEnumerator IaidoDash(Transform player)
+    /// <param name="grantsImages">Mirage: a dodge on this dash leaves mirror images.</param>
+    private IEnumerator IaidoDash(Transform player, bool grantsImages)
     {
         float duration = MeleeAugmentUtility.ScaleSwingDuration(iaidoDashDuration);
         float distance = MeleeAugmentUtility.ScaleDistance(iaidoDashDistance);
@@ -345,16 +408,35 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
         Vector2 startPos = player.position;
         Vector2 dest = MeleeAugmentUtility.ClampToWall(startPos, player.up, distance, iaidoBlockers, iaidoWallMargin);
 
+        void Dodged()
+        {
+            GrantEmpowered();
+            if (grantsImages)
+            {
+                SetImages(player, mirageImages);
+            }
+        }
+
+        // The whole path first: the dash slash blocks shots (ProjectileBlocking), so anything already on the
+        // line is destroyed by the next physics step — before a per-frame check could see it. A shot on the
+        // line is a shot dashed through.
+        if (!IsEmpowered && HasDodgedEnemyAttack(startPos, dest))
+        {
+            Dodged();
+        }
+
         float elapsed = 0f;
         while (elapsed < duration)
         {
             float t = duration > 0f ? Mathf.Clamp01(elapsed / duration) : 1f;
+            Vector2 from = player.position;
             player.position = Vector2.Lerp(startPos, dest, t);
             weaponHitbox.transform.position = player.position;
 
-            if (!IsEmpowered && HasDodgedEnemyAttack(player.position))
+            // ...then whatever flies into the path while the dash is under way.
+            if (!IsEmpowered && HasDodgedEnemyAttack(from, player.position))
             {
-                GrantEmpowered();
+                Dodged();
             }
 
             elapsed += Time.deltaTime;
@@ -374,18 +456,27 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
     }
 
     /// <summary>
-    /// True when an active enemy attack overlaps the given point. Covers enemy projectiles (by layer) and
-    /// beam lasers (by component); enemy melee has no discrete hitbox to dodge, so it isn't detected.
+    /// True when an active enemy attack lies along this frame's stretch of the dash. Covers enemy projectiles
+    /// (by layer) and beam lasers (by component); enemy melee has no discrete hitbox to dodge, so it isn't
+    /// detected.
     /// </summary>
-    private bool HasDodgedEnemyAttack(Vector2 position)
+    /// <remarks>
+    /// Swept from where the player was to where they are, not sampled at the end point: the dash covers most
+    /// of a unit per frame, and a shot met head-on breaks on the player's body before an end-point check would
+    /// ever see it — exactly the dodge this is meant to reward.
+    /// </remarks>
+    private bool HasDodgedEnemyAttack(Vector2 from, Vector2 to)
     {
-        int count = Physics2D.OverlapCircleNonAlloc(position, dodgeDetectRadius, _dodgeScanBuffer, dodgeDetectLayers);
-        for (int i = 0; i < count; i++)
-        {
-            Collider2D hit = _dodgeScanBuffer[i];
-            if (hit == null) continue;
+        Vector2 step = to - from;
+        float distance = step.magnitude;
+        Vector2 direction = distance > 0.0001f ? step / distance : Vector2.up;
 
-            if (hit.GetComponentInParent<EnemyProjectile>() != null || hit.GetComponentInParent<EnemyBeamLaser>() != null)
+        foreach (RaycastHit2D hit in Physics2D.CircleCastAll(from, dodgeDetectRadius, direction, distance, dodgeDetectLayers))
+        {
+            Collider2D collider = hit.collider;
+            if (collider == null) continue;
+
+            if (collider.GetComponentInParent<EnemyProjectile>() != null || collider.GetComponentInParent<EnemyBeamLaser>() != null)
             {
                 return true;
             }
@@ -406,12 +497,14 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
         // Swapping off Lightning must never leave the blade hidden or the empower running.
         SetSheathed(player, false);
         empoweredUntil = -1f;
+        SetImages(player, 0);
     }
 
     public void OnBuffStart(Transform player, SwordProjectile sword, HashSet<UpgradeType> upgrades)
     {
         isSheathed = false;
         empoweredUntil = -1f;
+        SetImages(player, 0);
     }
 
     public void Cleave(Transform player, HashSet<UpgradeType> upgrades)

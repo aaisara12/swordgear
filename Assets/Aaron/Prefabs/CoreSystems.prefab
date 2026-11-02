@@ -701,6 +701,17 @@ MonoBehaviour:
     m_Bits: 512
   empoweredDuration: 5
   empoweredAttackSpeedMultiplier: 2
+  iaidoBlockers:
+    serializedVersion: 2
+    m_Bits: 128
+  iaidoWallMargin: 0.5
+  flowPrimeSeconds: 3
+  flowReadyLabel: COUNTER READY
+  counterIFrames: 0.6
+  counterSeekRadius: 8
+  mirageImages: 2
+  mirageImagesPrefab: {fileID: 5579901133103407222, guid: 3eec3c6ffab9c264db731b6c535b3011, type: 3}
+  mirageLabelFormat: "MIRAGE \xD7{0}"
   autoAimRadius: 5
   cleaveEffectObject: {fileID: 7629752438906148674, guid: 2fb956f3d9d854547882cdf227068efd, type: 3}
   cleaveRadius: 5
