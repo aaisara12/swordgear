@@ -129,6 +129,10 @@ Ice's tap thrust, Wind's reflecting tap.
 
 ## E — Earth  *(quick press stays doing nothing — user decision)*
 
+> **Since merge `3325504`** Earth's charge is Ming's 3-tier version with the turret visual (each tier
+> 0.35s, fixed rock/blast steps) rather than the continuous ramp the numbers below were measured on. Pierce,
+> Gatling and Buster sit on top of it unchanged in behaviour; Gatling's release now plays the turret's fire.
+
 ### Commit 03 — The shot pierces
 
 | | |
