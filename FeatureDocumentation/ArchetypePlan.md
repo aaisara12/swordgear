@@ -108,11 +108,11 @@ Ice's tap thrust, Wind's reflecting tap.
 | | |
 |---|---|
 | **Adds** | `ArchetypeStoreItem`; `GearManager.IsElementEquipped`; `UpgradeType.Light_Jackpot`, `Light_Cadenza`; `arch_light_jackpot.asset` (sibling Cadenza) |
-| **Changes** | `LightWeapon.PlayRolledTune` passes `jackpot` to `HarpTune.Roll` only when `Light_Jackpot` is owned (null otherwise; `Roll`'s null branch is already tested). `jackpotChance` on CoreSystems goes from 0.03 to **0.08** |
+| **Changes** | `LightWeapon.PlayRolledTune` passes `jackpot` to `HarpTune.Roll` only when `Light_Jackpot` is owned (null otherwise; `Roll`'s null branch is already tested). `jackpotChance` on CoreSystems goes from 0.03 to **0.20** (first shipped at 0.08; raised to 0.20 after the 2026-11-15 playtest) |
 | **Fix** | Two mis-numbered existing assets: `up_elec_3` (Thunderstep) `elementUpgrade` 7→9 and `up_generic_attunement` 8→10. Today Thunderstep is tagged and counted as a Wind augment, and opening either asset in the Inspector silently rewrites it into a duplicate Wind upgrade |
-| **Verify** | 300 Elite offer rolls: Jackpot appears; after granting it, 0 appearances. Base Light never rolls the jackpot over 2k rolls; with it the rate is about 8%. EditMode suite passes |
-| **Verified** | 300 Elite rolls: Jackpot offered 76 times, then 0 once owned. 250 real `OnTap`s: 0 Grand Chords without the archetype; the roll lands 8.04% over 20k with it. Thunderstep now tags `@Lightning`, Attunement rolls its element. EditMode 104/104 |
-| **Playtest** | Fresh run: Light never plays the jackpot. Take Jackpot → "JACKPOT!" about 1 tap in 12 |
+| **Verify** | 300 Elite offer rolls: Jackpot appears; after granting it, 0 appearances. Base Light never rolls the jackpot over 2k rolls; with it the rate matches `jackpotChance`. EditMode suite passes |
+| **Verified** | 300 Elite rolls: Jackpot offered 76 times, then 0 once owned. 250 real `OnTap`s: 0 Grand Chords without the archetype; the roll lands 8.04% over 20k with it (at the original 0.08). Thunderstep now tags `@Lightning`, Attunement rolls its element. EditMode 104/104 |
+| **Playtest** | Fresh run: Light never plays the jackpot. Take Jackpot → "JACKPOT!" about 1 tap in 5 |
 
 ### Commit 02 — Cadenza
 
@@ -335,7 +335,7 @@ AGENTS.md table of contents entry, this doc's status table, and a final "what to
 
 1. Archetypes are offered only when the element is equipped; locked means **hidden**, not greyed.
 2. **Diamond** tier, alongside the element upgrades. A per-asset tuning knob.
-3. The Grand Chord leaves Light's base kit; it exists only through **Jackpot**, at 8% flat (no crit stat
+3. The Grand Chord leaves Light's base kit; it exists only through **Jackpot**, at 20% flat (raised from 8% after the first playtest; no crit stat
    exists to scale it with).
 4. Earth's quick press keeps doing nothing (commit 04's choice stands).
 5. Lightning stays mobile while sheathed; the dash follows the weapon indicator as today.
@@ -382,7 +382,7 @@ AGENTS.md table of contents entry, this doc's status table, and a final "what to
 
 | After | Play this |
 |---|---|
-| 01 | Light never jackpots; take Jackpot → "JACKPOT!" ~1 in 12 taps |
+| 01 | Light never jackpots; take Jackpot → "JACKPOT!" ~1 in 5 taps |
 | 02 | Cadenza: taps cycle in order; hold repeats the last tune; Jackpot gone from offers |
 | 03 | Earth rock pierces a line and bursts on the wall |
 | 04 | Gatling: hold → accelerating rock stream |
@@ -420,7 +420,7 @@ Grant archetypes from the debug menu (`` ` `` in play → Grant), or take them f
 **Archetypes** — take one, check its sibling never shows up again that run
 | Element | Try this |
 |---|---|
-| Light | **Jackpot**: "JACKPOT!" ~1 tap in 12 · **Cadenza**: taps cycle in order, hold repeats the last tune |
+| Light | **Jackpot**: "JACKPOT!" ~1 tap in 5 · **Cadenza**: taps cycle in order, hold repeats the last tune |
 | Earth | **Gatling**: hold → accelerating rock stream · **Buster**: huge rock, double damage on its line |
 | Fire | **Beams**: tap ray, charged fat beam · **Cluster**: fireballs pop into sparks, meteors chased by small blasts |
 | Dark | **Horde**: shades raise shades (max 6) · **Abomination**: one big brute with a purple ray, heals on your kills |
@@ -429,5 +429,5 @@ Grant archetypes from the debug menu (`` ` `` in play → Grant), or take them f
 | Lightning | **Flow**: sheathe 3s → "COUNTER READY", the next hit is countered · **Mirage**: dash through a shot → two ghosts that each eat a hit |
 
 **Feel questions worth answering:** is Diamond too rare for archetypes (now ~73% of Diamond cards, with the
-dead element upgrades retired)? Is Jackpot's 8% right? Is Zone's shove (60) too strong? Does Gatling
+dead element upgrades retired)? Is Jackpot's 20% right? Is Zone's shove (60) too strong? Does Gatling
 out-damage the charged rock? Does Abomination's brute read as big enough?
