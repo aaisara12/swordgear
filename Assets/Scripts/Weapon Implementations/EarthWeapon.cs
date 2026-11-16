@@ -9,8 +9,8 @@ using UnityEngine.Serialization;
 /// <list type="number">
 /// <item><b>Construction</b> — pressing roots the player and starts building the ballista. Releasing
 /// here fires nothing; the turret never finished.</item>
-/// <item><b>Charging the shot</b> — once built, damage ramps for as long as the player holds, uncapped.
-/// The movement stick aims throughout.</item>
+/// <item><b>Charging the shot</b> — once built, the shot is already tier 1. Holding steps it up a tier
+/// every <c>chargeTimePerTier</c>, to a cap of tier 3. The movement stick aims throughout.</item>
 /// </list>
 /// <para>
 /// A weak tap shot was tried and cut: it competed with the charge for the same job at range, so the
@@ -21,9 +21,10 @@ using UnityEngine.Serialization;
 /// The shot itself is a fast, heavy rock that <b>pierces</b>: it hits every enemy in its line once and
 /// bursts where it stops (a wall, or the end of its flight), so it rewards lining a committed shot up
 /// through a pack.
-/// <para>
-/// Deliberately absent: the ballista actor itself, so the construction phase currently has no visual.
 /// </para>
+/// <para>
+/// The ballista itself is <see cref="EarthTurretController"/>; this class only tells it when to build,
+/// fire, or vanish, and hands it the timings so its animations land on the same frames as the tiers.
 /// </para>
 /// <para>
 /// Note what this class does <em>not</em> implement: <c>OnMeleeHit</c> is left to the interface default
@@ -42,12 +43,16 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private string chargingLabel = "CHARGING TURRET";
 
     [Header("Charge — phase 2: the shot")]
-    [Tooltip("Seconds of SHOT charge (after construction) at which the charge INDICATOR reads full. " +
-             "Damage keeps climbing past this — there is no damage cap.")]
-    [SerializeField] private float maxChargeTime = 0.8f;
-    [Tooltip("Extra damage per second of shot charge, as a multiple of base damage. Unbounded: a longer " +
-             "hold always hits harder, so the only limit is how long you dare stand still.")]
-    [SerializeField] private float chargeDamagePerSecond = 1f;
+    [Tooltip("Seconds of holding (after construction) to step the shot up one tier. Also sets the speed " +
+             "of the turret's charge animations, so each one finishes as its tier is reached.")]
+    [SerializeField] private float chargeTimePerTier = 0.35f;
+    [Tooltip("Extra damage per tier above the first, as a multiple of base damage.")]
+    [SerializeField] private float damagePerTier = 0.6f;
+
+    [Header("Turret")]
+    [Tooltip("The ballista visual. Enabled when construction starts; hides itself at the end of TurretFire " +
+             "via an animation event.")]
+    [SerializeField] private EarthTurretController turret;
 
     [Header("Rock")]
     [FormerlySerializedAs("boltPrefab")]
@@ -61,22 +66,18 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [Tooltip("How far in front of the player the rock spawns, so it clears their own collider.")]
     [FormerlySerializedAs("boltSpawnOffset")]
     [SerializeField] private float rockSpawnOffset = 0.7f;
-    [Tooltip("Diameter of the rock at zero charge. Set here rather than on the prefab because it grows " +
-             "with the charge, so the prefab's own scale would only ever be overwritten.")]
+    [Tooltip("Diameter of the rock at tier 1. Set here rather than on the prefab because it grows " +
+             "with the tier, so the prefab's own scale would only ever be overwritten.")]
     [SerializeField] private float rockScale = 0.55f;
-    [Tooltip("Extra diameter per second of charge.")]
-    [SerializeField] private float rockScalePerSecond = 0.35f;
-    [SerializeField] private float maxRockScale = 1.6f;
+    [Tooltip("Extra diameter per tier above the first.")]
+    [SerializeField] private float rockScalePerTier = 0.3f;
 
     [Header("Impact Blast")]
-    [Tooltip("Blast radius at zero charge, where the rock stops. Enemies it passed through on the way took " +
+    [Tooltip("Blast radius at tier 1, where the rock stops. Enemies it passed through on the way took " +
              "the direct hit already.")]
     [SerializeField] private float blastRadius = 1.5f;
-    [Tooltip("Extra blast radius per second of charge.")]
-    [SerializeField] private float blastRadiusPerSecond = 0.7f;
-    [Tooltip("Ceiling on the blast. Damage keeps climbing past this — only the area stops growing, so a " +
-             "very long hold is a harder hit rather than an ever-wider one.")]
-    [SerializeField] private float maxBlastRadius = 4f;
+    [Tooltip("Extra blast radius per tier above the first.")]
+    [SerializeField] private float blastRadiusPerTier = 0.8f;
 
     [Header("Archetype — Gatling (Earth_Gatling)")]
     [Tooltip("Once built, the turret fires small rocks for as long as it's held instead of charging one shot.")]
@@ -89,7 +90,7 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private string gatlingLabel = "FIRING";
 
     [Header("Archetype — Buster (Earth_Buster)")]
-    [Tooltip("Rock size multiplier, applied after maxRockScale so even a full charge grows.")]
+    [Tooltip("Rock size multiplier, on top of the tier's size.")]
     [SerializeField] private float busterScaleMultiplier = 1.6f;
     [Tooltip("Damage multiplier on everything the rock's body drives through — its centre line. The burst " +
              "where it stops is unchanged.")]
@@ -107,8 +108,13 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private float cleaveRadius = 2.5f;
     [SerializeField] private float cleaveDuration = 0.4f;
 
+    // Three tiers: released right after construction, then two step-ups. Fixed rather than tunable
+    // because the turret has exactly one charge animation per step.
+    private const int MaxTier = 2;
+
     private bool isCharging;
     private float holdDuration;
+    private PlayerController owner;
 
     // Gatling fires from Update, so it keeps what OnCharge was handed. Ownership is read once per hold.
     private bool gatling;
@@ -121,6 +127,12 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// <summary>Phase 2 elapsed. Zero until construction finishes, so build time is never free damage.</summary>
     private float ChargeDuration => Mathf.Max(0f, holdDuration - constructionTime);
 
+    /// <summary>0-based tier the shot would fire at right now, capped at <see cref="MaxTier"/>.</summary>
+    private int ChargeTier =>
+        chargeTimePerTier > 0f ? Mathf.Min(Mathf.FloorToInt(ChargeDuration / chargeTimePerTier), MaxTier) : MaxTier;
+
+    private float FullChargeTime => chargeTimePerTier * MaxTier;
+
     // ---- IMeleeChargeProvider: the charge indicators come for free once these report honestly ----
 
     // Reports the SHOT charge only, so the indicator stays empty through construction rather than
@@ -128,10 +140,11 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     public bool IsCharging => isCharging;
 
     public float ChargeProgress =>
-        isCharging && maxChargeTime > 0f ? Mathf.Clamp01(ChargeDuration / maxChargeTime) : 0f;
+        !isCharging || IsConstructing ? 0f
+        : FullChargeTime > 0f ? Mathf.Clamp01(ChargeDuration / FullChargeTime)
+        : 1f;
 
-    public bool IsMaxCharge =>
-        isCharging && maxChargeTime > 0f && ChargeDuration >= maxChargeTime;
+    public bool IsMaxCharge => isCharging && !IsConstructing && ChargeTier >= MaxTier;
 
     // No upgrade gate: rooting to aim IS Earth's identity, not a purchase.
     public bool CanShowChargeIndicator(HashSet<UpgradeType> upgrades, PlayerController player) =>
@@ -140,8 +153,7 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     // Overrides the shared default — Earth is the first element that outranges a sword swing.
     public float AutoAimRadius => autoAimRadius;
 
-    // The two phases are indistinguishable on screen, and releasing in the wrong one fires nothing. Until
-    // the ballista actor exists to show the difference, say it in words.
+    // Releasing in the wrong phase fires nothing, so say which one it is in words as well as with the turret.
     public string ChargePhaseLabel =>
         !isCharging ? string.Empty
         : IsConstructing ? buildingLabel
@@ -167,6 +179,10 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     {
         if (cancel)
         {
+            if (isCharging)
+            {
+                HideTurret();
+            }
             ResetCharge();
             return;
         }
@@ -181,18 +197,31 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         gatling = upgrades.Contains(UpgradeType.Earth_Gatling);
         gatlingPlayer = player;
         nextGatlingShotAt = 0f;
+
+        if (owner == null)
+        {
+            owner = player.GetComponent<PlayerController>();
+        }
+
+        if (turret != null && owner != null)
+        {
+            turret.BeginCharge(owner, constructionTime, chargeTimePerTier);
+        }
     }
 
     /// <summary>Clears the root whenever the imbue ends, in case something skipped the cancel path.</summary>
     public void OnBuffEnd(Transform player, SwordProjectile sword, HashSet<UpgradeType> upgrades)
     {
+        if (isCharging)
+        {
+            HideTurret();
+        }
         ResetCharge();
     }
 
     private void Update()
     {
-        // Deliberately unclamped — damage ramps for as long as the player holds. maxChargeTime only
-        // saturates the indicator; it is not a cap.
+        // Left running past the cap; ChargeTier clamps it.
         if (isCharging)
         {
             holdDuration += Time.deltaTime;
@@ -219,7 +248,7 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         float interval = Mathf.Lerp(gatlingStartInterval, gatlingEndInterval, gatlingRampSeconds > 0f ? firing / gatlingRampSeconds : 1f);
         nextGatlingShotAt = Time.time + MeleeAugmentUtility.ScaleCooldown(interval);
 
-        LaunchRock(gatlingPlayer, gatlingPlayer.up, gatlingDamageMultiplier, gatlingRockScale, blast: 0f, pierce: false);
+        LaunchRock(gatlingPlayer, gatlingPlayer.up, 0, gatlingDamageMultiplier, gatlingRockScale, blast: 0f, pierce: false);
     }
 
     private void ResetCharge()
@@ -228,6 +257,14 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         holdDuration = 0f;
         gatling = false;
         gatlingPlayer = null;
+    }
+
+    private void HideTurret()
+    {
+        if (turret != null)
+        {
+            turret.Hide();
+        }
     }
 
     /// <summary>
@@ -242,9 +279,8 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// elements do — a turret that walks itself into range would undercut the whole fantasy.
     /// </para>
     /// <para>
-    /// Damage ramps with hold time and is <b>not capped</b>: the only limit on a shot is how long the
-    /// player dares stand rooted for it. Size and blast radius ramp too, but those <em>are</em> capped, so
-    /// a very long hold reads as a harder hit rather than an ever-widening one.
+    /// Damage, size and blast radius all step up by tier rather than ramping continuously, so the turret's
+    /// charge animation can show exactly which shot the player is holding.
     /// </para>
     /// </remarks>
     public float OnTap(Transform player, HashSet<UpgradeType> upgrades)
@@ -254,6 +290,7 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         if (IsConstructing)
         {
             AudioSystem.Play(AudioSystem.Sound.Bounce);
+            HideTurret();
             ResetCharge();
             return 0f;
         }
@@ -264,17 +301,22 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             return 0f;
         }
 
-        // Gatling already spent the hold firing; letting go just stops the stream.
+        // Gatling already spent the hold firing; letting go just stops the stream (and plays the turret out).
         if (gatling)
         {
             ResetCharge();
+            if (turret != null)
+            {
+                turret.Fire();
+            }
+
             return meleeCooldown;
         }
 
-        float charge = ChargeDuration;
-        float damageMultiplier = rockDamageMultiplier + charge * chargeDamagePerSecond;
-        float scale = Mathf.Min(rockScale + charge * rockScalePerSecond, maxRockScale);
-        float blast = Mathf.Min(blastRadius + charge * blastRadiusPerSecond, maxBlastRadius);
+        int tier = ChargeTier;
+        float damageMultiplier = rockDamageMultiplier + tier * damagePerTier;
+        float scale = rockScale + tier * rockScalePerTier;
+        float blast = blastRadius + tier * blastRadiusPerTier;
 
         bool buster = upgrades.Contains(UpgradeType.Earth_Buster);
         if (buster)
@@ -285,14 +327,19 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         // Drop the root BEFORE firing, so nothing below can leave the player stuck.
         ResetCharge();
 
+        if (turret != null)
+        {
+            turret.Fire();
+        }
+
         // player.up is the facing PlayerController just synced from the weapon indicator — the same
         // source every other element aims by, so the shot goes where the pointer and the aim line say.
-        LaunchRock(player, player.up, damageMultiplier, scale, blast, pierce: true,
+        LaunchRock(player, player.up, tier, damageMultiplier, scale, blast, pierce: true,
             pierceDamageMultiplier: buster ? busterDirectDamageMultiplier : 1f);
         return meleeCooldown;
     }
 
-    private void LaunchRock(Transform player, Vector2 direction, float damageMultiplier, float scale, float blast,
+    private void LaunchRock(Transform player, Vector2 direction, int tier, float damageMultiplier, float scale, float blast,
         bool pierce, float pierceDamageMultiplier = 1f)
     {
         if (rockPrefab == null)
@@ -309,6 +356,7 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         // Uniform, and set per shot rather than on the prefab: a rock is round, and its size is charge.
         obj.transform.localScale = new Vector3(scale, scale, 1f);
+        ShowTierVisual(obj.transform, tier);
         PlayerProjectile rock = obj.GetComponent<PlayerProjectile>();
         if (rock == null)
         {
@@ -331,6 +379,22 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         rock.EnableExplosion(blast);
         AudioSystem.Play(AudioSystem.Sound.Slash_Basic);
+    }
+
+    /// <summary>
+    /// Switches on the rock prefab's child named after <paramref name="tier"/> ("0", "1", "2") and the rest
+    /// off. Every child is set explicitly because the rock is pooled, so it may still show the last shot's tier.
+    /// </summary>
+    private static void ShowTierVisual(Transform rock, int tier)
+    {
+        for (int i = 0; i <= MaxTier; i++)
+        {
+            Transform visual = rock.Find(i.ToString());
+            if (visual != null)
+            {
+                visual.gameObject.SetActive(i == tier);
+            }
+        }
     }
 
     public void Cleave(Transform player, HashSet<UpgradeType> upgrades)
