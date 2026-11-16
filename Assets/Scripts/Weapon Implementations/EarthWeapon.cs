@@ -18,9 +18,10 @@ using UnityEngine.Serialization;
 /// construction phase is what makes the commitment real — you pay half a second before you have a weapon.
 /// </para>
 /// <para>
-/// The shot itself is a fast, heavy rock that <b>pierces</b>: it hits every enemy in its line once and
-/// bursts where it stops (a wall, or the end of its flight), so it rewards lining a committed shot up
-/// through a pack.
+/// The shot itself is a fast, heavy rock that bursts on impact: all of its damage is the blast, so it
+/// rewards a committed shot into a group rather than precision against one target.
+/// The Buster archetype trades that for a huge rock that <b>pierces</b>, driving through the whole line
+/// before it bursts.
 /// </para>
 /// <para>
 /// The ballista itself is <see cref="EarthTurretController"/>; this class only tells it when to build,
@@ -73,8 +74,7 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private float rockScalePerTier = 0.3f;
 
     [Header("Impact Blast")]
-    [Tooltip("Blast radius at tier 1, where the rock stops. Enemies it passed through on the way took " +
-             "the direct hit already.")]
+    [Tooltip("Blast radius at tier 1. All the rock's damage comes from this, not from the direct hit.")]
     [SerializeField] private float blastRadius = 1.5f;
     [Tooltip("Extra blast radius per tier above the first.")]
     [SerializeField] private float blastRadiusPerTier = 0.8f;
@@ -92,8 +92,8 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [Header("Archetype — Buster (Earth_Buster)")]
     [Tooltip("Rock size multiplier, on top of the tier's size.")]
     [SerializeField] private float busterScaleMultiplier = 1.6f;
-    [Tooltip("Damage multiplier on everything the rock's body drives through — its centre line. The burst " +
-             "where it stops is unchanged.")]
+    [Tooltip("Buster's rock pierces: everything its body drives through takes this × the shot's damage, once " +
+             "each. It still bursts where it stops.")]
     [SerializeField] private float busterDirectDamageMultiplier = 2f;
 
     [Header("Combat")]
@@ -248,7 +248,7 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         float interval = Mathf.Lerp(gatlingStartInterval, gatlingEndInterval, gatlingRampSeconds > 0f ? firing / gatlingRampSeconds : 1f);
         nextGatlingShotAt = Time.time + MeleeAugmentUtility.ScaleCooldown(interval);
 
-        LaunchRock(gatlingPlayer, gatlingPlayer.up, 0, gatlingDamageMultiplier, gatlingRockScale, blast: 0f, pierce: false);
+        LaunchRock(gatlingPlayer, gatlingPlayer.up, 0, gatlingDamageMultiplier, gatlingRockScale, blast: 0f);
     }
 
     private void ResetCharge()
@@ -334,13 +334,13 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         // player.up is the facing PlayerController just synced from the weapon indicator — the same
         // source every other element aims by, so the shot goes where the pointer and the aim line say.
-        LaunchRock(player, player.up, tier, damageMultiplier, scale, blast, pierce: true,
-            pierceDamageMultiplier: buster ? busterDirectDamageMultiplier : 1f);
+        LaunchRock(player, player.up, tier, damageMultiplier, scale, blast,
+            pierce: buster, pierceDamageMultiplier: busterDirectDamageMultiplier);
         return meleeCooldown;
     }
 
     private void LaunchRock(Transform player, Vector2 direction, int tier, float damageMultiplier, float scale, float blast,
-        bool pierce, float pierceDamageMultiplier = 1f)
+        bool pierce = false, float pierceDamageMultiplier = 1f)
     {
         if (rockPrefab == null)
         {
@@ -370,8 +370,8 @@ public class EarthWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         // the mechanic the rest of Earth is built on.
         rock.Launch(Element.Earth, damage, direction, rockSpeed);
 
-        // Every enemy in the line takes the full hit, then the rock bursts where it stops. The burst still
-        // grows with the hold, so a long charge lands both a harder line and a wider impact.
+        // Buster: the rock drives through every enemy in its line, then bursts where it stops. Otherwise all
+        // of its damage lands as the blast on the first thing it meets.
         if (pierce)
         {
             rock.EnablePierce(pierceDamageMultiplier);

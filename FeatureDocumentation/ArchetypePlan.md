@@ -76,7 +76,7 @@ The existing upgrade path already does nearly everything:
 | 00 | Add this plan to FeatureDocumentation | ✅ | n/a | n/a |
 | 01 | Archetype lock + Light **Jackpot** (Grand Chord leaves the base kit) | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 02 | Light **Cadenza** | ✅ | ✅ 2026-11-01 | ✅ MCP |
-| 03 | Earth: the shot pierces | ✅ | ✅ 2026-11-01 | ✅ MCP |
+| 03 | Earth: the shot pierces — **superseded**: pierce is Buster-only since 2026-11-15 | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 04 | Earth **Gatling** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 05 | Earth **Buster** | ✅ | ✅ 2026-11-01 | ✅ MCP |
 | 06 | Fire: charge is base kit and calls meteors | ✅ | ✅ 2026-11-01 | ✅ MCP |
@@ -130,8 +130,13 @@ Ice's tap thrust, Wind's reflecting tap.
 ## E — Earth  *(quick press stays doing nothing — user decision)*
 
 > **Since merge `3325504`** Earth's charge is Ming's 3-tier version with the turret visual (each tier
-> 0.35s, fixed rock/blast steps) rather than the continuous ramp the numbers below were measured on. Pierce,
-> Gatling and Buster sit on top of it unchanged in behaviour; Gatling's release now plays the turret's fire.
+> 0.35s, fixed rock/blast steps) rather than the continuous ramp the numbers below were measured on. Gatling
+> and Buster sit on top of it unchanged in behaviour; Gatling's release now plays the turret's fire.
+>
+> **Pierce is Buster-only (user decision 2026-11-15).** Base Earth keeps bursting on the first enemy it
+> hits — the blast-into-a-group identity from the Element Expansion — and Buster becomes the rock that
+> drives through the line. Done as a commit on top rather than rewriting 03–05; `EnablePierce` stays as
+> commit 03 built it.
 
 ### Commit 03 — The shot pierces
 
@@ -141,7 +146,7 @@ Ice's tap thrust, Wind's reflecting tap.
 | **Changes** | `EarthWeapon.LaunchRock` enables pierce; the class comment ("all damage comes from the blast") is updated |
 | **Accepted** | An enemy by the wall can take the pierce hit and the burst. The burst share is a knob if that's too strong |
 | **Verified** | Three enemies staged 2.5 / 4.5 / 6.5 in front, a 0.8s-charged rock: each took exactly 16.8 (base 8 × 2.1), and the rock flew on to burst at the wall 35 away |
-| **Playtest** | A charged rock tears through a line of enemies and bursts on the wall behind them |
+| **Playtest** | *(Superseded — base Earth no longer pierces; see Buster.)* A charged rock tears through a line of enemies and bursts on the wall behind them |
 
 ### Commit 04 — Gatling
 
@@ -158,9 +163,9 @@ Ice's tap thrust, Wind's reflecting tap.
 | | |
 |---|---|
 | **Adds** | `arch_earth_buster.asset` |
-| **Effect** | Rock scale ×1.6, applied **after** the existing 1.6 cap (otherwise a full charge gains nothing). Enemies the rock's body passes through (the centre line) take ×2 direct damage. The burst is unchanged |
+| **Effect** | Rock scale ×1.6, applied **after** the existing 1.6 cap (otherwise a full charge gains nothing). Enemies the rock's body passes through (the centre line) take ×2 direct damage. The burst is unchanged. **Since 2026-11-15 Buster is the only rock that pierces** — base Earth bursts on the first enemy |
 | **Verified** | Gatling 52 / Buster 75 appearances in 300 Elite rolls, then 0 / 0 after taking Buster. The same 0.8s charge as commit 03: rock scale 1.328 (0.83 × 1.6) and each of three staged enemies took 33.6, double the plain rock's 16.8 |
-| **Playtest** | A huge rock: enemies it drives through take double; the burst behind them is the same |
+| **Playtest** | A huge rock that drives through the whole line for double damage, then bursts where it stops — unlike the plain rock, which bursts on the first enemy |
 
 ---
 
@@ -384,9 +389,9 @@ AGENTS.md table of contents entry, this doc's status table, and a final "what to
 |---|---|
 | 01 | Light never jackpots; take Jackpot → "JACKPOT!" ~1 in 5 taps |
 | 02 | Cadenza: taps cycle in order; hold repeats the last tune; Jackpot gone from offers |
-| 03 | Earth rock pierces a line and bursts on the wall |
+| 03 | *(superseded)* — base Earth bursts on the first enemy; pierce is Buster's |
 | 04 | Gatling: hold → accelerating rock stream |
-| 05 | Buster: giant rock, double damage on the line |
+| 05 | Buster: giant rock pierces the line for double damage, bursts where it stops |
 | 06 | Fire hold → meteors onto the nearest enemy |
 | 07 | Beams: tap ray, charged fat beam |
 | 08 | Cluster: fireballs split; meteors chased by small blasts |
@@ -412,7 +417,7 @@ Grant archetypes from the debug menu (`` ` `` in play → Grant), or take them f
 - **Fire:** hold → release: 1 / 3 / 5 target circles fill up round the nearest enemy and explode. No augment needed any more.
 - **Ice:** hold → release: rush spear-first through a line. A held press no longer thrusts on release.
 - **Wind:** hold → release: the fan flies out and back; you can't swing until it returns.
-- **Earth:** a charged rock now **pierces** the whole line, then bursts on the wall.
+- **Earth:** unchanged in kind — the charged rock bursts on the first enemy it hits (now Ming's 3-tier turret).
 - **Dark:** circle-cut kills now raise shades too.
 - **Light:** the Grand Chord no longer happens without Jackpot.
 - **Lightning:** dashing *straight through* a shot now empowers reliably (it used to miss head-on).
@@ -421,7 +426,7 @@ Grant archetypes from the debug menu (`` ` `` in play → Grant), or take them f
 | Element | Try this |
 |---|---|
 | Light | **Jackpot**: "JACKPOT!" ~1 tap in 5 · **Cadenza**: taps cycle in order, hold repeats the last tune |
-| Earth | **Gatling**: hold → accelerating rock stream · **Buster**: huge rock, double damage on its line |
+| Earth | **Gatling**: hold → accelerating rock stream · **Buster**: huge rock that pierces the whole line for double damage |
 | Fire | **Beams**: tap ray, charged fat beam · **Cluster**: fireballs pop into sparks, meteors chased by small blasts |
 | Dark | **Horde**: shades raise shades (max 6) · **Abomination**: one big brute with a purple ray, heals on your kills |
 | Ice | **Combo**: short fast pokes, four-jab charge · **Zone**: long pokes, the rush throws enemies down the lane |

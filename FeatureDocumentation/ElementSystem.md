@@ -78,7 +78,7 @@ charging state). Optional capabilities: `IMeleeChargeProvider` (charge indicator
 | Ice — spear | slow long thrust, chills | rush spear-first down the facing | **Combo** (short fast pokes, 4-jab charge) · **Zone** (long pokes, wide shoving rush) |
 | Lightning — katana | 2-hit combo | sheathe; release iaido-dashes, dashing through an attack empowers | **Mirage** (counter → 2 images that eat hits) · **Flow** (sheathed 3s → auto-counter) |
 | Wind — fan | swing that reflects shots as darts | boomerang fan, out and back | **Enlarge** (huge, weaker) · **Absorb** (block shots → echo hits) |
-| Earth — ballista | none (by design) | root, build, charge a piercing rock | **Gatling** (accelerating rock stream) · **Buster** (bigger rock, ×2 on its line) |
+| Earth — ballista | none (by design) | root, build the turret, charge a rock that bursts on the first enemy (3 tiers) | **Gatling** (accelerating rock stream) · **Buster** (huge rock that pierces the line, ×2) |
 | Dark — scythe | arc swing | blink + circle cut | **Horde** (shades raise shades) · **Abomination** (one brute with a void ray) |
 | Light — harp | a random tune | strum 2–5 tunes | **Jackpot** (the Grand Chord can fire, 20%) · **Cadenza** (tunes cycle; charge repeats the last) |
 

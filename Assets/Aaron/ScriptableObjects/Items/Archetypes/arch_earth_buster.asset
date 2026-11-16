@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Main::Shop.ArchetypeStoreItem
   id: elem-upgrade-Earth_Buster
   displayName: Buster
-  description: Archetype. Your charged rock is much bigger and deals double damage
-    to every enemy it drives through. Locks out Gatling.
+  description: Archetype. Your charged rock is much bigger and pierces, driving through
+    every enemy in its line for double damage before it bursts. Locks out Gatling.
   cost: 100
   icon: {fileID: -2413806693520163455, guid: a86470a33a6bf42c4b3595704624658b, type: 3}
   qualityTier: 3
