@@ -1,0 +1,53 @@
+fileFormatVersion: 2
+guid: 7d7acd21f6a644cd8c1d0148ac0e17f4
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 12408, guid: 0000000000000000e000000000000000, type: 0}
+  svgType: 1
+  texturedSpriteMeshType: 0
+  svgPixelsPerUnit: 512
+  gradientResolution: 64
+  alignment: 7
+  customPivot: {x: 0, y: 0}
+  generatePhysicsShape: 0
+  viewportOptions: 1
+  preserveViewport: 0
+  advancedMode: 0
+  tessellationMode: 0
+  predefinedResolutionIndex: 1
+  targetResolution: 1080
+  resolutionMultiplier: 1
+  stepDistance: 10
+  samplingStepDistance: 100
+  maxCordDeviationEnabled: 0
+  maxCordDeviation: 1
+  maxTangentAngleEnabled: 0
+  maxTangentAngle: 5
+  keepTextureAspectRatio: 1
+  textureSize: 1024
+  textureWidth: 256
+  textureHeight: 256
+  wrapMode: 1
+  filterMode: 1
+  sampleCount: 8
+  preserveSVGImageAspect: 0
+  useSVGPixelsPerUnit: 0
+  spriteData:
+    TessellationDetail: 0
+    SpriteName: scorch_sweep_glow
+    SpritePivot: {x: 0.5, y: 0}
+    SpriteAlignment: 7
+    SpriteBorder: {x: 0, y: 0, z: 0, w: 0}
+    SpriteRect:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 1024
+      height: 599
+    SpriteID: ad2181a4d013423d93aabec710c3c902
+    PhysicsOutlines: []

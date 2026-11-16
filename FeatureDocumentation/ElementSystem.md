@@ -86,3 +86,10 @@ Archetypes are ordinary `UpgradeType`s that the weapon branches on (`upgrades.Co
 one hides its sibling (see ShopSystem.md → Archetypes). Shared pieces: `BeamStrike` (instant ray, Fire +
 the Dark brute), `PlayerProjectile.EnablePierce` / `SetOnImpact`, `MeleeAugmentUtility.ClampToWall`.
 Full design and per-commit verification: [ArchetypePlan.md](ArchetypePlan.md).
+
+**Scorch** (`Fire_Scorch`, a Diamond Fire augment, not an archetype) makes every Fire hit leave burning
+floor in its own shape: a crescent under the sweep, a strip along a beam, a circle where a fireball, spark,
+meteor or blast lands. Each patch is a pooled `ScorchedGround` prefab authored as a unit circle or unit box
+and sized by the spawner, so the burning area is the hit's own footprint. It refreshes Burn on every enemy
+standing on it (Burn refreshes rather than stacks, so overlapping patches don't multiply). The look is
+SVG art in `Visuals/Fire/Scorch/` and one shared colour clip, `FireScorch_Smoulder`.

@@ -301,6 +301,10 @@ MonoBehaviour:
   clusterBlastRadius: 1
   clusterBlastDamageMultiplier: 0.5
   clusterBlastVisualScale: 0.6
+  scorchCirclePrefab: {fileID: 6208999327247301719, guid: 56946953b7028f047bd33a752654a373, type: 3}
+  scorchStripPrefab: {fileID: 70012559506004950, guid: 8f53d019a3f6d124f8a71e9c491aee6e, type: 3}
+  scorchSweepPrefab: {fileID: 5110297104980845601, guid: 00a1bb5874c4bd549a64025f6e6193e8, type: 3}
+  fireballScorchRadius: 0.6
   autoAimRadius: 10
   cleaveEffectObject: {fileID: 1768101877311086085, guid: 4c4245b12e70af749b34b50ca8dc1c85, type: 3}
   cleaveRadius: 5

@@ -10,6 +10,9 @@ using UnityEngine;
 /// Archetypes: <b>Beams</b> trades the fireballs and meteors for instant rays; <b>Cluster</b> splits
 /// fireballs into homing sparks and chases each meteor with smaller blasts. Beams wins if both are owned.
 /// </para>
+/// <para>
+/// <b>Scorch</b> (augment): every hit above leaves burning floor in its own shape (<see cref="ScorchedGround"/>).
+/// </para>
 /// </summary>
 /// <remarks>
 /// The charge is base kit, no upgrade needed (it used to sit behind <c>Fire_ChargeMelee</c>, now retired).
@@ -95,6 +98,16 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     [SerializeField] private float clusterBlastDamageMultiplier = 0.5f;
     [SerializeField] private float clusterBlastVisualScale = 0.6f;
 
+    [Header("Augment — Scorch (Fire_Scorch)")]
+    [Tooltip("Burning floor under a round hit: fireballs, sparks, meteors, blasts. A ScorchedGround circle, sized to the hit.")]
+    [SerializeField] private GameObject scorchCirclePrefab;
+    [Tooltip("Burning floor along a beam. A ScorchedGround box, sized to the beam.")]
+    [SerializeField] private GameObject scorchStripPrefab;
+    [Tooltip("Burning floor left by the sweep: a crescent over the sweep's hitbox. A ScorchedGround box, sized to that hitbox.")]
+    [SerializeField] private GameObject scorchSweepPrefab;
+    [Tooltip("Scorch radius where a fireball lands (it has no blast to size it). Sparks shrink it by their size.")]
+    [SerializeField] private float fireballScorchRadius = 0.6f;
+
     [Header("Aim")]
     [Tooltip("How far the aim snaps onto an enemy. Fireballs home and their own seek radius is 9, so the pointer must not stop short of where the projectile will hunt.")]
     [SerializeField] private float autoAimRadius = 10f;
@@ -108,12 +121,20 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     bool isCharging = false;
     float chargeDuration = 0f;
 
-    // Cached so a Cluster burst doesn't allocate a delegate per fireball.
+    // Whether Scorch was owned at the last attack. Meteors and fireballs land after the attack that sent
+    // them, so their scorch reads this rather than an upgrade set they no longer have.
+    bool scorching;
+
+    // Cached so a burst doesn't allocate a delegate per fireball.
     System.Action<Vector2> splitIntoSparks;
+    System.Action<Vector2> scorchUnderFireball;
+    System.Action<Vector2> scorchUnderSpark;
 
     private void Awake()
     {
         splitIntoSparks = SplitIntoSparks;
+        scorchUnderFireball = point => ScorchCircle(point, fireballScorchRadius);
+        scorchUnderSpark = point => ScorchCircle(point, fireballScorchRadius * clusterSparkScale);
     }
 
     public bool IsCharging => isCharging;
@@ -149,6 +170,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         GameObject weaponHitbox = PrefabPool.Instance!.Spawn(weaponCollider, spawnPos, Quaternion.identity);
         weaponHitbox.transform.up = player.up;
         MeleeAugmentUtility.ApplyRangeScale(weaponHitbox.transform);
+        ScorchUnderSweep(weaponHitbox);
 
         GameObject effect = null;
         if (weakEffectObject != null)
@@ -176,6 +198,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         // them apart.
         bool beams = upgrades.Contains(UpgradeType.Fire_Beams);
         bool burn = upgrades.Contains(UpgradeType.Fire_RangedBurn);
+        scorching = upgrades.Contains(UpgradeType.Fire_Scorch);
 
         if (isCharging)
         {
@@ -225,7 +248,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
 
         float damage = GameManager.Instance.GetEffectiveBaseDamage() * damageMultiplier;
         Vector2 origin = player.position + player.up * beamOriginOffset;
-        BeamStrike.Fire(origin, player.up, length, width, beamPrefab, beamLifetime, enemy =>
+        float reached = BeamStrike.Fire(origin, player.up, length, width, beamPrefab, beamLifetime, enemy =>
         {
             enemy.TakeDamage(GameManager.Instance.CalculateDamage(enemy.element, Element.Fire, damage),
                 new MoveType(Element.Fire, AttackKind.Ranged));
@@ -234,6 +257,44 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
                 GameManager.Instance.AddEffect(enemy, GameManager.EnemyEffect.Burn, meteorBurnTicks);
             }
         });
+
+        Scorch(scorchStripPrefab, origin, player.up, new Vector2(width, reached));
+    }
+
+    // ---- Scorch ----
+
+    /// <summary>
+    /// Lays a burning patch whose unit shape is stretched to <paramref name="size"/>: its width, and its
+    /// length along <paramref name="up"/>. Does nothing without Scorch.
+    /// </summary>
+    private void Scorch(GameObject prefab, Vector2 origin, Vector2 up, Vector2 size)
+    {
+        if (!scorching || prefab == null || PrefabPool.Instance == null)
+        {
+            return;
+        }
+
+        GameObject patch = PrefabPool.Instance.Spawn(prefab, origin, Quaternion.identity);
+        patch.transform.up = up;
+        patch.transform.localScale = new Vector3(size.x, size.y, 1f);
+    }
+
+    /// <summary>A round patch, turned at random so neighbouring scorch marks don't look stamped.</summary>
+    private void ScorchCircle(Vector2 centre, float radius) =>
+        Scorch(scorchCirclePrefab, centre, Quaternion.Euler(0f, 0f, Random.value * 360f) * Vector2.up,
+            Vector2.one * (radius * 2f));
+
+    /// <summary>A crescent over the sweep's own hitbox, so range upgrades widen the scorch too.</summary>
+    private void ScorchUnderSweep(GameObject hitbox)
+    {
+        if (!scorching || !hitbox.TryGetComponent(out BoxCollider2D box))
+        {
+            return;
+        }
+
+        Vector2 baseCentre = hitbox.transform.TransformPoint(box.offset - new Vector2(0f, box.size.y * 0.5f));
+        Vector2 size = Vector2.Scale(box.size, hitbox.transform.lossyScale);
+        Scorch(scorchSweepPrefab, baseCentre, hitbox.transform.up, size);
     }
 
     /// <summary>0 under half a charge, 1 from half, 2 at full.</summary>
@@ -332,6 +393,8 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
                 GameManager.Instance.AddEffect(enemy, GameManager.EnemyEffect.Burn, meteorBurnTicks);
             }
         });
+
+        ScorchCircle(point, radius);
     }
 
     // ---- Tap: fireballs ----
@@ -360,7 +423,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
             float angle = fireballsPerBurst > 1 ? startAngle + step * i : 0f;
             Vector2 direction = Quaternion.Euler(0f, 0f, angle) * player.up;
             LaunchFireball(player.position + (Vector3)(direction.normalized * fireballSpawnOffset), direction,
-                fireballDamageMultiplier, 1f, cluster ? splitIntoSparks : null);
+                fireballDamageMultiplier, 1f, cluster ? splitIntoSparks : scorchUnderFireball);
 
             if (fireballInterval > 0f)
             {
@@ -391,6 +454,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
     /// <summary>Cluster: a fireball's impact bursts into small homing sparks, fanned evenly outward.</summary>
     private void SplitIntoSparks(Vector2 point)
     {
+        scorchUnderFireball(point);
         if (fireballPrefab == null || GameManager.Instance == null)
         {
             return;
@@ -400,7 +464,7 @@ public class FireWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProvider
         for (int i = 0; i < clusterSparks; i++)
         {
             Vector2 direction = Quaternion.Euler(0f, 0f, start + i * 360f / clusterSparks) * Vector2.up;
-            LaunchFireball(point + direction * clusterSparkOffset, direction, clusterSparkDamageMultiplier, clusterSparkScale, null);
+            LaunchFireball(point + direction * clusterSparkOffset, direction, clusterSparkDamageMultiplier, clusterSparkScale, scorchUnderSpark);
         }
     }
 

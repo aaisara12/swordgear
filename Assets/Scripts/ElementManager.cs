@@ -37,6 +37,8 @@ public enum UpgradeType
     Wind_Absorb,                  // blocked shots aren't reflected; each block empowers the fan to echo its hits
     Lightning_Mirage,             // a successful counter leaves two mirror images; each one eats a hit and counters
     Lightning_Flow,               // sheathed for a few seconds, the next hit is countered automatically
+
+    Fire_Scorch,                  // every Fire attack leaves burning floor in its own shape (ScorchedGround)
 }
 
 /// <summary>
