@@ -51,6 +51,10 @@ public class EnemyController : MonoBehaviour
     private float _knockbackTimer;
     private Vector2 _lastHitDir = Vector2.down;      // direction the last hit knocked this enemy (shake bias)
     private float _spawnHp = 1f;                      // HP at spawn (post-modifiers) — scales the kill shake
+    // Destroy() only lands at the end of the frame, so without this every further lethal hit in the same frame
+    // (shades piling on one target, a blast plus a sweep) would run Die() again: extra death events, extra
+    // shades raised, the combo's kill bonus paid twice.
+    private bool _isDead;
     private static Material? _flashMat;
 
     // Attack telegraph: a smooth RED warning pulse while a charging attacker (ranged/shotgun/beam) winds up,
@@ -278,6 +282,11 @@ public class EnemyController : MonoBehaviour
     /// </summary>
     public void TakeDamage(float damage, MoveType moveType = default, bool applyImpactFeel = true, bool feedsCombo = true, Element? damageElementOverride = null)
     {
+        if (_isDead)
+        {
+            return;
+        }
+
         // Attunement: a same-element hit is ignored entirely — no damage number, no flash/knockback/hit-stop,
         // no combo. The attack simply doesn't connect.
         Element attackElement = damageElementOverride ?? moveType.Element;
@@ -317,6 +326,8 @@ public class EnemyController : MonoBehaviour
 
     private void Die(bool impactFeel)
     {
+        _isDead = true;
+
         if (impactFeel)
         {
             HitStop.Do(HitStopKillSeconds);
