@@ -408,9 +408,18 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
         Vector2 startPos = player.position;
         Vector2 dest = MeleeAugmentUtility.ClampToWall(startPos, player.up, distance, iaidoBlockers, iaidoWallMargin);
 
+        // Mirage keeps looking while Empowered: every image spent auto-counters, and the counter Empowers, so
+        // skipping the check then would leave Mirage unable to refill for the whole 5s it's meant to be used in.
+        // A dodge while already Empowered only restocks the images; it doesn't extend the Empower.
+        bool WantsDodge() => !IsEmpowered || (grantsImages && imagesLeft < mirageImages);
+
         void Dodged()
         {
-            GrantEmpowered();
+            if (!IsEmpowered)
+            {
+                GrantEmpowered();
+            }
+
             if (grantsImages)
             {
                 SetImages(player, mirageImages);
@@ -420,7 +429,7 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
         // The whole path first: the dash slash blocks shots (ProjectileBlocking), so anything already on the
         // line is destroyed by the next physics step — before a per-frame check could see it. A shot on the
         // line is a shot dashed through.
-        if (!IsEmpowered && HasDodgedEnemyAttack(startPos, dest))
+        if (WantsDodge() && HasDodgedEnemyAttack(startPos, dest))
         {
             Dodged();
         }
@@ -434,7 +443,7 @@ public class LightningWeapon : MonoBehaviour, IElementalWeapon, IMeleeChargeProv
             weaponHitbox.transform.position = player.position;
 
             // ...then whatever flies into the path while the dash is under way.
-            if (!IsEmpowered && HasDodgedEnemyAttack(from, player.position))
+            if (WantsDodge() && HasDodgedEnemyAttack(from, player.position))
             {
                 Dodged();
             }
